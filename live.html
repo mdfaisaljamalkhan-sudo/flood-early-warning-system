@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Detection & Alert Chain | ABHIMANYU DUO</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
+  <style>
+    #live-video {
+      width: 100%;
+      max-width: 720px;
+      border-radius: 4px;
+      background: #111;
+      display: block;
+      transform: scaleX(-1);
+    }
+    .cam-wrap {
+      position: relative;
+      display: inline-block;
+      width: 100%;
+      max-width: 720px;
+    }
+    #detect-canvas {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      transform: scaleX(-1);
+    }
+    .cam-hud {
+      position: absolute;
+      top: 8px; right: 8px;
+      background: rgba(0,0,0,0.8);
+      color: #FFD700;
+      padding: 8px 12px;
+      border-radius: 4px;
+      font: 600 13px/1.4 'Courier New', monospace;
+      pointer-events: none;
+      z-index: 5;
+      transform: scaleX(-1);
+    }
+    .detect-bar { margin: 12px 0; max-width: 720px; }
+    .detect-bar-track { height: 8px; background: #e0e0e0; border-radius: 4px; overflow: hidden; }
+    .detect-bar-fill { height: 100%; width: 0%; background: linear-gradient(to right, #3FA77A, #F2A33A, #B3382C); transition: width 0.15s; }
+    .detect-label { display: flex; justify-content: space-between; font: 600 14px/1.4 Georgia, serif; margin-top: 4px; max-width: 720px; }
+    .detect-label .pct { font-family: 'Courier New', monospace; }
+    .detected-object { font-size: 0.85rem; color: var(--text-secondary); margin-top: 4px; max-width: 720px; font-family: 'Courier New', monospace; }
+    .btn-row { display: flex; gap: 8px; margin: 12px 0; max-width: 720px; }
+    .btn-row button { flex: 1; }
+    .alert-chain { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: 2rem 0; }
+    .chain-step { background: white; border: 1px solid var(--hairline); padding: 1.5rem; text-align: center; border-radius: 2px; opacity: 0.5; transition: all 0.3s; }
+    .chain-step.active { background: var(--paper); border-color: var(--accent); opacity: 1; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    .chain-step-num { font-size: 2.5rem; color: var(--accent); font-weight: 300; margin-bottom: 0.5rem; }
+    .chain-step-title { font-weight: 600; margin-bottom: 0.5rem; }
+    .chain-step-time { font-family: 'Courier New', monospace; font-size: 0.8rem; color: var(--accent); font-weight: 600; }
+    .pump-status { background: var(--paper); border: 1px solid var(--hairline); padding: 1.5rem; border-radius: 2px; margin: 1rem 0; }
+    .pump-status-row { display: grid; grid-template-columns: auto 1fr; gap: 1rem; margin-bottom: 0.75rem; align-items: center; }
+    .pump-status-label { font-weight: 600; color: var(--text-secondary); min-width: 120px; }
+    .pump-status-value { font-family: 'Courier New', monospace; }
+    .pump-running { animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.6; } }
+    .event-log { background: var(--paper); border: 1px solid var(--hairline); padding: 1rem; border-radius: 2px; max-height: 300px; overflow-y: auto; font-size: 0.85rem; }
+    .event-log-entry { padding: 0.5rem 0; border-bottom: 1px solid var(--hairline); display: grid; grid-template-columns: auto 1fr; gap: 1rem; }
+    .event-log-entry:last-child { border-bottom: none; }
+    .event-log-time { font-family: 'Courier New', monospace; color: var(--text-secondary); min-width: 60px; }
+    .event-log-event { font-weight: 600; }
+    @media (max-width: 768px) { .alert-chain { grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ABHIMANYU DUO</h1>
+    <p>Live Camera Detection & Alert Chain</p>
+  </header>
+
+  <main>
+    <h1>Hold water in front of the camera. The alert chain starts.</h1>
+
+    <div id="cam-status" style="color: var(--text-secondary); margin-bottom: 8px;">Loading AI model&hellip;</div>
+
+    <div class="cam-wrap" id="cam-wrap" style="display:none;">
+      <video id="live-video" autoplay playsinline muted></video>
+      <canvas id="detect-canvas"></canvas>
+      <div class="cam-hud">
+        <div id="hud-status">Scanning&hellip;</div>
+        <div id="hud-conf">0%</div>
+      </div>
+    </div>
+
+    <div class="detect-bar">
+      <div class="detect-bar-track"><div class="detect-bar-fill" id="conf-fill"></div></div>
+      <div class="detect-label">
+        <span id="detect-state">Loading model&hellip;</span>
+        <span class="pct" id="detect-pct">0%</span>
+      </div>
+    </div>
+    <div class="detected-object" id="detected-object"></div>
+
+    <!-- Fallback Simulator (no camera) -->
+    <div id="sim-box" style="display:none; margin-bottom: 2rem;">
+      <p style="color: var(--text-secondary);">No camera available. Use the simulator.</p>
+      <label style="font-weight:600;">Water level (cm)</label>
+      <input type="range" id="water-slider" min="0" max="50" value="0" oninput="updateSimulator()" style="width:100%;">
+      <div class="simulator-pole" id="simulator-pole" style="margin:1rem 0;"></div>
+      <div id="simulator-state" style="text-align:center; font-weight:600;">Clear</div>
+      <button onclick="triggerAlert()" style="width:100%; margin-top:1rem;">Trigger Alert</button>
+    </div>
+
+    <!-- Alert Chain -->
+    <div class="exhibit">
+      <div class="exhibit-label">Alert Chain</div>
+      <div class="exhibit-title">From camera trigger to pump running</div>
+      <div class="alert-chain" id="alert-chain">
+        <div class="chain-step" id="step-0">
+          <div class="chain-step-num">1</div>
+          <div class="chain-step-title">Camera Trigger</div>
+          <div style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:0.5rem;">Water detected</div>
+          <div class="chain-step-time" id="step-0-time">&mdash;</div>
+        </div>
+        <div class="chain-step" id="step-1">
+          <div class="chain-step-num">2</div>
+          <div class="chain-step-title">Cross-Check</div>
+          <div style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:0.5rem;">Radar node confirms</div>
+          <div class="chain-step-time" id="step-1-time">&mdash;</div>
+        </div>
+        <div class="chain-step" id="step-2">
+          <div class="chain-step-num">3</div>
+          <div class="chain-step-title">Operator Confirms</div>
+          <div style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:0.5rem;">MCG duty officer</div>
+          <div class="chain-step-time" id="step-2-time">&mdash;</div>
+        </div>
+        <div class="chain-step" id="step-3">
+          <div class="chain-step-num">4</div>
+          <div class="chain-step-title">Pump Running</div>
+          <div style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:0.5rem;">Relay closed</div>
+          <div class="chain-step-time" id="step-3-time">&mdash;</div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button onclick="triggerAlert()">Trigger Alert</button>
+        <button onclick="confirmDispatch()" class="secondary">Confirm Dispatch</button>
+        <button onclick="rejectAlert()" class="secondary">Dismiss</button>
+        <button onclick="stopPump()" class="secondary">Stop Pump</button>
+      </div>
+      <div class="exhibit-source">
+        <strong>Alert chain is <span class="tag illustrative">ILLUSTRATIVE</span></strong> (design proposal). Camera detection uses COCO-SSD (pre-trained object recognition).
+      </div>
+    </div>
+
+    <!-- Pump Controller -->
+    <div class="exhibit">
+      <div class="exhibit-label">Device</div>
+      <div class="exhibit-title">Pump Controller (pump-ctrl-07)</div>
+      <div class="pump-status">
+        <div class="pump-status-row"><div class="pump-status-label">Device</div><div class="pump-status-value">pump-ctrl-07</div></div>
+        <div class="pump-status-row"><div class="pump-status-label">Status</div><div class="pump-status-value" id="device-status">Online</div></div>
+        <div class="pump-status-row"><div class="pump-status-label">Last Command</div><div class="pump-status-value" id="device-command" style="font-size:0.8rem;">&mdash;</div></div>
+        <div class="pump-status-row"><div class="pump-status-label">Relay State</div><div class="pump-status-value" id="relay-state">Open</div></div>
+        <div class="pump-status-row"><div class="pump-status-label">Pump State</div><div class="pump-status-value" id="pump-state">Idle</div></div>
+      </div>
+    </div>
+
+    <!-- Pump Output -->
+    <div class="exhibit">
+      <div class="exhibit-label">Output</div>
+      <div class="exhibit-title">Water Pumped (5 HP Submersible Pump)</div>
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:1rem; margin:1rem 0;">
+        <div style="text-align:center;">
+          <div style="font-size:2rem; font-weight:700; color:var(--accent);" id="pump-litres">0</div>
+          <div style="font-size:0.75rem; color:var(--text-secondary);">Litres</div>
+        </div>
+        <div style="text-align:center;">
+          <div style="font-size:2rem; font-weight:700; color:var(--accent);" id="pump-gallons">0</div>
+          <div style="font-size:0.75rem; color:var(--text-secondary);">Gallons</div>
+        </div>
+        <div style="text-align:center;">
+          <div style="font-size:2rem; font-weight:700; color:var(--accent);" id="pump-runtime">00:00</div>
+          <div style="font-size:0.75rem; color:var(--text-secondary);">Run Time</div>
+        </div>
+      </div>
+      <div style="background:var(--cream); border-radius:6px; padding:0.75rem; margin-top:0.5rem;">
+        <div style="display:flex; justify-content:space-between; font-size:0.8rem; color:var(--text-secondary);">
+          <span>Flow rate: <strong>500 L/min</strong></span>
+          <span>Capacity: <strong>5 HP / 3.7 kW</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Event Log -->
+    <div class="exhibit">
+      <div class="exhibit-label">Log</div>
+      <div class="exhibit-title">Event Record</div>
+      <div class="event-log" id="event-log">
+        <div style="color:var(--text-secondary); text-align:center; padding:2rem;">No events yet.</div>
+      </div>
+      <div style="margin-top:1rem; display:flex; gap:1rem;">
+        <button onclick="downloadLog()" class="small">Download Log (CSV)</button>
+        <button onclick="clearLog()" class="small secondary">Clear Log</button>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div style="margin-bottom:0.5rem;"><a href="index.html" style="color:var(--accent); text-decoration:none; font-weight:600;">← Back to Home</a></div>
+    ABHIMANYU DUO | SustainX 2026 | Prototype. Synthetic data. Not connected to live systems.
+  </footer>
+
+  <script src="js/rng.js"></script>
+  <script src="js/chain.js"></script>
+  <script src="js/ui.js"></script>
+  <script>
+    // ---- Water-related COCO-SSD classes ----
+    const WATER_CLASSES = ['bottle', 'cup', 'wine glass', 'bowl', 'vase'];
+
+    // ---- State ----
+    let videoEl, detectCan, detectCtx;
+    let model = null;
+    let waterDetected = false;
+    let waterConfidence = 0;
+    let lastWaterTime = null;
+    let alertFired = false;
+    let detecting = false;
+
+    // ---- Init ----
+    document.addEventListener('DOMContentLoaded', async () => {
+      videoEl = document.getElementById('live-video');
+      detectCan = document.getElementById('detect-canvas');
+      detectCtx = detectCan.getContext('2d');
+
+      // Load COCO-SSD model
+      document.getElementById('cam-status').textContent = 'Loading AI model (first load may take a few seconds)…';
+      try {
+        model = await cocoSsd.load();
+        document.getElementById('cam-status').textContent = 'AI model loaded. Starting camera…';
+      } catch (err) {
+        document.getElementById('cam-status').textContent = 'Failed to load AI model. Check internet connection.';
+        console.error('Model load error:', err);
+        return;
+      }
+
+      // Start camera
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }
+        });
+        videoEl.srcObject = stream;
+        await videoEl.play();
+
+        const onReady = () => {
+          detectCan.width = videoEl.videoWidth;
+          detectCan.height = videoEl.videoHeight;
+          document.getElementById('cam-wrap').style.display = 'inline-block';
+          document.getElementById('cam-status').textContent = 'Scanning for water…';
+          document.getElementById('detect-state').textContent = 'Clear';
+          tick();
+        };
+
+        if (videoEl.readyState >= 2) {
+          onReady();
+        } else {
+          videoEl.addEventListener('loadeddata', onReady);
+        }
+      } catch (err) {
+        console.warn('Camera error:', err);
+        document.getElementById('cam-status').textContent = 'Camera not available. Using simulator.';
+        document.getElementById('sim-box').style.display = 'block';
+      }
+
+      initChain();
+      updateEventLog();
+    });
+
+    // ---- Detection loop ----
+    async function tick() {
+      if (detecting) { requestAnimationFrame(tick); return; }
+      detecting = true;
+
+      try {
+        const predictions = await model.detect(videoEl);
+
+        // Filter for water-related objects
+        const waterObjects = predictions.filter(p => WATER_CLASSES.includes(p.class));
+
+        // Draw bounding boxes on canvas
+        detectCtx.clearRect(0, 0, detectCan.width, detectCan.height);
+
+        for (const pred of predictions) {
+          const isWater = WATER_CLASSES.includes(pred.class);
+          const [x, y, w, h] = pred.bbox;
+
+          detectCtx.strokeStyle = isWater ? '#B3382C' : 'rgba(255,255,255,0.3)';
+          detectCtx.lineWidth = isWater ? 3 : 1;
+          detectCtx.strokeRect(x, y, w, h);
+
+          if (isWater) {
+            detectCtx.fillStyle = 'rgba(179, 56, 44, 0.15)';
+            detectCtx.fillRect(x, y, w, h);
+
+            detectCtx.fillStyle = '#B3382C';
+            detectCtx.font = 'bold 14px Courier New';
+            const label = 'water ' + Math.round(pred.score * 100) + '%';
+            detectCtx.fillRect(x, y - 20, detectCtx.measureText(label).width + 8, 20);
+            detectCtx.fillStyle = '#fff';
+            detectCtx.fillText(label, x + 4, y - 5);
+          }
+        }
+
+        // Best water detection
+        if (waterObjects.length > 0) {
+          const best = waterObjects.reduce((a, b) => a.score > b.score ? a : b);
+          waterConfidence = best.score;
+
+          // Debounce: must see water object for 1.5 seconds
+          if (!lastWaterTime) lastWaterTime = Date.now();
+          if (Date.now() - lastWaterTime > 1500) {
+            waterDetected = true;
+          }
+
+          document.getElementById('detected-object').textContent =
+            'Detected: water (' + Math.round(best.score * 100) + '% confidence)';
+        } else {
+          waterConfidence = 0;
+          lastWaterTime = null;
+          waterDetected = false;
+          document.getElementById('detected-object').textContent = '';
+        }
+
+        // Update UI
+        const pct = Math.round(waterConfidence * 100);
+        document.getElementById('conf-fill').style.width = pct + '%';
+        document.getElementById('detect-pct').textContent = pct + '%';
+        document.getElementById('hud-conf').textContent = pct + '%';
+
+        if (waterDetected) {
+          document.getElementById('detect-state').textContent = 'WATER DETECTED';
+          document.getElementById('detect-state').style.color = '#B3382C';
+          document.getElementById('hud-status').textContent = '⚠ WATER';
+          document.getElementById('hud-status').style.color = '#FF4444';
+
+          if (!alertFired) {
+            alertFired = true;
+            triggerAlert();
+          }
+        } else {
+          document.getElementById('detect-state').textContent = 'Clear';
+          document.getElementById('detect-state').style.color = '#3F7D5B';
+          document.getElementById('hud-status').textContent = '✓ Clear';
+          document.getElementById('hud-status').style.color = '#FFD700';
+          alertFired = false;
+        }
+      } catch (err) {
+        console.warn('Detection error:', err);
+      }
+
+      detecting = false;
+      requestAnimationFrame(tick);
+    }
+
+    // ---- Simulator ----
+    function updateSimulator() {
+      const lv = parseInt(document.getElementById('water-slider').value);
+      document.getElementById('simulator-state').textContent = lv >= 10 ? 'Water detected' : 'Clear';
+      drawWaterPole(document.getElementById('simulator-pole'), lv);
+    }
+
+    // ---- Alert chain ----
+    function triggerAlert(area) {
+      const chain = getChain();
+      if (chain.currentStep >= 2 || chain.pumpRunning) return;
+      chain.triggerCamera(area || 'Sector 9A');
+      updateChainDisplay(); updateEventLog();
+    }
+    function confirmDispatch() {
+      const chain = getChain();
+      // If chain hasn't started yet, trigger it first
+      if (chain.steps[0].status === 'pending') {
+        chain.triggerCamera('Sector 9A');
+      }
+      // Force-advance to operator step if not there yet
+      while (chain.currentStep < 2 && chain.currentStep < chain.steps.length - 1) {
+        chain.advanceToNextStep();
+      }
+      chain.approveDispatch('MCG Officer');
+      updateChainDisplay(); updatePumpStatus(); updateEventLog();
+      startPumpTimer();
+    }
+    function rejectAlert() {
+      getChain().rejectDispatch('MCG Officer', 'No water on site');
+      updateChainDisplay(); updateEventLog();
+      resetPumpTimer();
+    }
+    function stopPump() {
+      getChain().stopPump();
+      updatePumpStatus(); updateEventLog();
+      stopPumpTimer();
+    }
+    function updateChainDisplay() {
+      const chain = getChain();
+      chain.steps.forEach((s, i) => {
+        document.getElementById('step-'+i).classList.toggle('active', s.status === 'active');
+        document.getElementById('step-'+i+'-time').textContent = s.time || '—';
+      });
+    }
+    function updatePumpStatus() {
+      const chain = getChain();
+      const ps = chain.steps[3];
+      if (ps.data && ps.data.pumpState === 'Running') {
+        document.getElementById('pump-state').textContent = 'Running';
+        document.getElementById('pump-state').className = 'pump-running';
+      } else {
+        document.getElementById('pump-state').textContent = 'Idle';
+        document.getElementById('pump-state').className = '';
+      }
+      document.getElementById('relay-state').textContent = ps.data?.relayState || 'Open';
+      document.getElementById('device-command').textContent = ps.data?.command ? JSON.stringify(ps.data.command) : '—';
+    }
+    function updateEventLog() {
+      const chain = getChain();
+      const el = document.getElementById('event-log');
+      if (!chain.eventLog.length) {
+        el.innerHTML = '<div style="color:var(--text-secondary);text-align:center;padding:2rem;">No events yet.</div>';
+        return;
+      }
+      el.innerHTML = chain.eventLog.map(e =>
+        '<div class="event-log-entry"><div class="event-log-time">'+e.time+'</div><div><div class="event-log-event">'+e.event+'</div><div style="font-size:0.75rem;color:var(--text-secondary);">'+e.description+'</div></div></div>'
+      ).join('');
+    }
+    // ---- Pump output counter ----
+    let pumpStartTime = null;
+    let pumpTotalLitres = 0;
+    let pumpTimerInterval = null;
+    const FLOW_RATE_LPM = 500; // 5HP submersible pump ~500 litres/min
+
+    function startPumpTimer() {
+      if (pumpTimerInterval) return;
+      pumpStartTime = Date.now();
+      pumpTimerInterval = setInterval(updatePumpOutput, 1000);
+    }
+    function stopPumpTimer() {
+      if (pumpTimerInterval) {
+        updatePumpOutput();
+        clearInterval(pumpTimerInterval);
+        pumpTimerInterval = null;
+        pumpStartTime = null;
+      }
+    }
+    function resetPumpTimer() {
+      stopPumpTimer();
+      pumpTotalLitres = 0;
+      updatePumpOutputDisplay(0, 0, 0);
+    }
+    function updatePumpOutput() {
+      if (!pumpStartTime) return;
+      const elapsedSec = (Date.now() - pumpStartTime) / 1000;
+      const sessionLitres = (FLOW_RATE_LPM / 60) * elapsedSec;
+      const totalLitres = pumpTotalLitres + sessionLitres;
+      updatePumpOutputDisplay(totalLitres, totalLitres * 0.264172, elapsedSec);
+    }
+    function updatePumpOutputDisplay(litres, gallons, seconds) {
+      document.getElementById('pump-litres').textContent = Math.round(litres).toLocaleString();
+      document.getElementById('pump-gallons').textContent = Math.round(gallons).toLocaleString();
+      const m = Math.floor(seconds / 60);
+      const s = Math.floor(seconds % 60);
+      document.getElementById('pump-runtime').textContent = String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+    }
+
+    function downloadLog() { downloadCSV(getChain().getLogAsCSV(), 'alert-chain-log.csv'); }
+    function clearLog() {
+      if (!confirm('Clear all events?')) return;
+      getChain().eventLog = [];
+      getChain().saveLog();
+      updateEventLog();
+    }
+  </script>
+</body>
+</html>

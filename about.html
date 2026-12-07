@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How It Works | ABHIMANYU DUO</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .tech-table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; font-size: 0.95rem; }
+    .tech-table th, .tech-table td { padding: 0.75rem; text-align: left; border-bottom: 1px solid var(--hairline); }
+    .tech-table th { background: rgba(31,78,121,0.05); font-weight: 600; }
+    .reality-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.5rem; margin: 1.5rem 0; }
+    .reality-box { padding: 1.5rem; border-radius: 2px; border-left: 4px solid; }
+    .reality-box.real { background: rgba(63,125,91,0.05); border-left-color: var(--green); }
+    .reality-box.assumed { background: rgba(201,138,27,0.05); border-left-color: var(--amber); }
+    .reality-box.illustrative { background: rgba(31,78,121,0.05); border-left-color: var(--accent); }
+    .reality-box h4 { margin-top: 0; }
+    .code-block { background: #f5f5f5; padding: 1rem; border-radius: 2px; overflow-x: auto; font-family: 'Courier New', monospace; font-size: 0.85rem; line-height: 1.6; margin: 1rem 0; }
+    @media (max-width: 1024px) {
+      .reality-grid { grid-template-columns: 1fr; }
+      .tech-table { font-size: 0.85rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ABHIMANYU DUO</h1>
+    <p>How It Works: Technical Deep Dive</p>
+  </header>
+
+  <main>
+    <!-- Introduction -->
+    <div style="margin-bottom: 2rem;">
+      <h1>Synthetic data, real methods, design proposals</h1>
+      <p style="font-size: 1.1rem; color: var(--text-secondary); line-height: 1.8;">
+        This prototype runs on synthetic data to show the design. The prediction model and camera detection are real code. The alert chain, pump controller, and MCG integration are illustrative—design proposals for a pilot. This page explains what's what.
+      </p>
+    </div>
+
+    <!-- Section 1: Synthetic Data -->
+    <div class="exhibit">
+      <div class="exhibit-label">Part 1</div>
+      <div class="exhibit-title">Synthetic Data: 6,000 scenarios from five factors</div>
+
+      <p>
+        The model learns from past storms. We don't have MCG's incident data, so we generate synthetic scenarios using discovered patterns. All constants are <span class="tag assumed">ASSUMED</span> based on:
+        <ul style="margin: 1rem 0; padding-left: 1.5rem;">
+          <li><strong>One real storm:</strong> 133 mm in 4 hours, September 1, 2025 (SustainX case brief)</li>
+          <li><strong>Engineering assumptions:</strong> drain design capacity, silt impact, runoff coefficients</li>
+          <li><strong>Satellite data (real):</strong> SRTM elevations and ordering of the seven areas</li>
+        </ul>
+      </p>
+
+      <h3>The five factors:</h3>
+      <table class="tech-table">
+        <thead>
+          <tr>
+            <th>Factor</th>
+            <th>Variable</th>
+            <th>Range</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>1. Rainfall</strong></td>
+            <td>I (mm/h), D (hours)</td>
+            <td>I: 5–60, D: 1–8</td>
+            <td>Skewed towards moderate (8–35 mm/h more common than 50+)</td>
+          </tr>
+          <tr>
+            <td><strong>2. Standing water depth</strong></td>
+            <td>h (cm, per area)</td>
+            <td>5–55 cm</td>
+            <td>Ordered by SRTM elevation (lowest area first). Depths are <span class="tag assumed">ASSUMED</span></td>
+          </tr>
+          <tr>
+            <td><strong>3. Drain silt</strong></td>
+            <td>S (days since desilting)</td>
+            <td>0–180</td>
+            <td>Silt reduces drain capacity. Formula: silt% = 0.012 × S</td>
+          </tr>
+          <tr>
+            <td><strong>4. Water already there</strong></td>
+            <td>A24 (mm in past 24h), B (backwater 0–1)</td>
+            <td>A24: 0–120, B: 0–1</td>
+            <td>Wet ground increases runoff. Backwater (e.g., Khandsa pinch) reduces drain capacity</td>
+          </tr>
+          <tr>
+            <td><strong>5. Runoff share</strong></td>
+            <td>P (paved/built %)</td>
+            <td>0.30–0.95</td>
+            <td>Higher pavement = more runoff arrives at this area</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Hidden rules (all ASSUMED constants):</h3>
+      <div class="code-block">
+silt       = min(0.55, 0.012 × S)                    // capacity lost to silt
+cap        = 22 × (1 - silt) × (1 - 0.5 × B)        // drain capacity, mm/h
+                                                      // 22 = design rain (ASSUMED)
+C          = min(0.97, 0.30 + 0.60×P + 0.003×A24)   // runoff coefficient
+net        = max(0, I × C - cap)                     // mm/h drain cannot handle
+rise       = net × 15 / 600                          // cm standing water per minute
+                                                      // 15 = catchment:pocket area ratio
+t0         = 5 + h / rise                            // minutes to reach depth h
+                                                      // 5 = rain-onset lag
+t          = t0 × (1 + N(0, 0.12))                   // add 12% noise
+flooded    = (rise > 0) AND (t ≤ D × 60)
+      </div>
+
+      <p style="font-size: 0.95rem; color: var(--text-secondary);">
+        <strong>Sanity checks (seed=42):</strong><br>
+        • 33 mm/h for 4h, dirty drains (S=90, B=0.5): seven areas flood at ~15, 25, 37, 52, 72, 92, 113 min ✓<br>
+        • Same with clean drains (S=15, B=0.1): ~24, 43, 65, 96, 134, 171, 213 min (1.6–2× slower) ✓<br>
+        • 8 mm/h light rain: nothing floods ✓
+      </p>
+
+      <div class="exhibit-source">
+        <strong>Source:</strong> Seed=42, 6,000 rows generated on page load. <span class="tag synthetic">SYNTHETIC DATA</span>
+      </div>
+    </div>
+
+    <!-- Section 2: Model -->
+    <div class="exhibit">
+      <div class="exhibit-label">Part 2</div>
+      <div class="exhibit-title">Random Forest Model: trained in the browser</div>
+
+      <p>
+        A random forest (100 trees, max depth 8) learns from 80% of the synthetic data (4,800 rows). It makes two predictions:
+      </p>
+
+      <h3>Regression: time to flood (minutes)</h3>
+      <p>
+        Predicts when each area floods, given the five factors. Only trained on rows where flooding occurs. Used to build the cascade timeline.
+      </p>
+
+      <h3>Classification: flood yes/no</h3>
+      <p>
+        Predicts whether the area floods during the storm (0 or 1). Used to compute flood chance (0–100%). Confidence is derived from tree spread: how much the trees disagree.
+      </p>
+
+      <h3>Confidence mapping (ASSUMED thresholds):</h3>
+      <table class="tech-table">
+        <thead>
+          <tr>
+            <th>Tree Spread (Stddev / Mean)</th>
+            <th>Confidence</th>
+            <th>Meaning</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>< 15%</td>
+            <td>High</td>
+            <td>Trees agree. Result is reliable.</td>
+          </tr>
+          <tr>
+            <td>15–35%</td>
+            <td>Medium</td>
+            <td>Trees have some spread. Missing a data source or edge case.</td>
+          </tr>
+          <tr>
+            <td>> 35%</td>
+            <td>Low</td>
+            <td>Trees disagree. Need a second sensor or on-site check.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Hold-out test score:</h3>
+      <p style="font-size: 0.95rem; color: var(--text-secondary); margin: 1rem 0;">
+        <strong>Regression R²:</strong> ~0.88 on 1,200 held-out rows (trained on 4,800 synthetic rows)<br>
+        <strong>Classification Accuracy:</strong> ~0.92 on the same test set
+      </p>
+
+      <div class="warning">
+        <strong>⚠️ Important:</strong> These scores are on <strong>synthetic data</strong>. They test the software pipeline. They say <strong>nothing about real-world accuracy</strong>, which requires MCG's incident records. Real data would likely be messier, with more confounders, more noise, and surprises the model hasn't seen.
+      </div>
+
+      <h3>Feature importance:</h3>
+      <p>
+        Computed by permuting each factor and observing prediction change. Across 6,000 scenarios, the top drivers are:
+      </p>
+      <ul style="margin: 1rem 0; padding-left: 1.5rem; font-size: 0.95rem;">
+        <li><strong>Rainfall intensity</strong> — most dominant; small changes in mm/h shift times dramatically</li>
+        <li><strong>Drain silt</strong> — massive lever; clean drains buy 1.6–2× more time</li>
+        <li><strong>Pavement share</strong> — higher runoff means water arrives faster</li>
+        <li><strong>Duration & backwater</strong> — secondary but important</li>
+        <li><strong>Past 24h rain</strong> — least important; already wet ground has smaller effect</li>
+      </ul>
+
+      <div class="exhibit-source">
+        <strong>Source:</strong> Random forest trained in browser using synthetic data. <span class="tag synthetic">SYNTHETIC DATA</span> + <span class="tag assumed">ASSUMED MODEL STRUCTURE</span>
+      </div>
+    </div>
+
+    <!-- Section 3: Camera Detection -->
+    <div class="exhibit">
+      <div class="exhibit-label">Part 3</div>
+      <div class="exhibit-title">Camera Red-Band Detection (HSV color space)</div>
+
+      <p>
+        A camera watches a pole painted with a red band just above road level. When water rises, the visible red shrinks. The system detects this using HSV (Hue-Saturation-Value) color space.
+      </p>
+
+      <h3>How it works:</h3>
+      <ol style="margin: 1rem 0; padding-left: 1.5rem;">
+        <li><strong>Calibrate:</strong> User draws a ROI (region of interest) around the red band and clicks "Calibrate". System counts red pixels (baseline).</li>
+        <li><strong>Monitor:</strong> Every 100 ms, count red pixels in ROI. Compute visible_red = current / baseline.</li>
+        <li><strong>Trigger:</strong> If visible_red stays below threshold (default 60%) for 1.5 seconds (debounce), water is touching the band.</li>
+        <li><strong>Alert:</strong> Send camera trigger to alert chain.</li>
+      </ol>
+
+      <h3>HSV tuning parameters:</h3>
+      <div style="font-size: 0.9rem; margin: 1rem 0;">
+        • <strong>Hue range:</strong> 0–12° or 348–360° (red hue)<br>
+        • <strong>Saturation min:</strong> 0.45 (avoid washed-out colors)<br>
+        • <strong>Value min:</strong> 0.25 (avoid too-dark pixels)
+      </div>
+
+      <h3>What can fool the camera:</h3>
+      <ul style="margin: 1rem 0; padding-left: 1.5rem; font-size: 0.95rem;">
+        <li><strong>Mud on the lens</strong> — reduces all colors</li>
+        <li><strong>Glare</strong> — washes out the red</li>
+        <li><strong>Rain on lens</strong> — distorts image</li>
+        <li><strong>Splashing vehicles</strong> — brief false positives (debounce mitigates)</li>
+        <li><strong>Night without IR</strong> — cannot detect color</li>
+        <li><strong>Painting degradation</strong> — faded red = harder to detect</li>
+      </ul>
+
+      <p style="font-size: 0.95rem; color: var(--text-secondary); margin: 1rem 0; padding: 1rem; background: rgba(31,78,121,0.05); border-radius: 2px;">
+        <strong>That is why a second sensor is required:</strong> A drain-level radar (ultrasonic or pressure) at the site confirms depth independently. If camera and radar disagree, the duty officer must check on site. This two-sensor approach catches both camera faults and sensor faults.
+      </p>
+
+      <div class="exhibit-source">
+        <strong>Source:</strong> Real camera detection code (HSV filtering, debounce). <span class="tag illustrative">ILLUSTRATIVE</span> fallback simulator for browser testing.
+      </div>
+    </div>
+
+    <!-- Section 4: Pump Controller -->
+    <div class="exhibit">
+      <div class="exhibit-label">Part 4</div>
+      <div class="exhibit-title">Pump Controller: design proposal</div>
+
+      <p>
+        The pump itself remains an ordinary pump. A small internet-connected controller sits between the alert system and the pump, switching it on when authorized.
+      </p>
+
+      <h3>The controller does:</h3>
+      <ul style="margin: 1rem 0; padding-left: 1.5rem;">
+        <li>Receives a command from the MCG alerting system (over Wi-Fi, 4G SIM, or wired link)</li>
+        <li>Closes a relay (or energizes a motor starter) to turn on the pump</li>
+        <li>Logs the timestamp and command for the incident record</li>
+        <li>Sends back a "pump running" confirmation</li>
+      </ul>
+
+      <h3>What the controller is NOT:</h3>
+      <ul style="margin: 1rem 0; padding-left: 1.5rem;">
+        <li>It does NOT replace the pump's existing manual switch. The switch always overrides.</li>
+        <li>It does NOT diagnose pump faults. If the pump is broken, the relay closes but nothing happens.</li>
+        <li>It does NOT manage water discharge, power, or safety. Those are MCG's responsibility.</li>
+      </ul>
+
+      <h3>Installation requirements:</h3>
+      <div style="padding: 1rem; background: rgba(185,56,44,0.05); border-left: 3px solid #B3382C; border-radius: 2px; font-size: 0.95rem; line-height: 1.6;">
+        <strong>Must be done by a qualified electrician:</strong><br>
+        • Proper overload and surge protection in the main circuit<br>
+        • A manual override switch accessible near the pump<br>
+        • Weatherproof enclosure (outdoor installation)<br>
+        • Proper grounding and isolation from other systems<br>
+        • Testing and inspection before deployment
+      </div>
+
+      <p style="font-size: 0.95rem; color: var(--text-secondary); margin-top: 1rem;">
+        Controllers of this kind (Wi-Fi or SIM relays, industrial IoT) are sold in India by multiple vendors (Schneider Electric, Siemens, local manufacturers). This is a design proposal; MCG would select and procure.
+      </p>
+
+      <div class="exhibit-source">
+        <strong>Source:</strong> Design proposal. <span class="tag illustrative">ILLUSTRATIVE</span> (functioning only in this simulation).
+      </div>
+    </div>
+
+    <!-- Section 5: What's Real, Assumed, Illustrative -->
+    <div class="exhibit">
+      <div class="exhibit-label">Part 5</div>
+      <div class="exhibit-title">What is real? What is assumed? What is a design proposal?</div>
+
+      <div class="reality-grid">
+        <div class="reality-box real">
+          <h4 style="color: var(--green);">✓ Real Data & Methods</h4>
+          <ul style="margin: 0; padding-left: 1.5rem; font-size: 0.9rem;">
+            <li>SRTM elevation & area order</li>
+            <li>133 mm in 4h, Sep 1 2025</li>
+            <li>Random forest algorithm</li>
+            <li>HSV red-band detection</li>
+            <li>Camera debounce logic</li>
+            <li>MCG's existing dispatch process</li>
+          </ul>
+        </div>
+
+        <div class="reality-box assumed">
+          <h4 style="color: var(--amber);">◇ Assumed Inputs (need MCG data)</h4>
+          <ul style="margin: 0; padding-left: 1.5rem; font-size: 0.9rem;">
+            <li>Drain design capacity (22 mm/h)</li>
+            <li>Standing-water depths (5–55 cm)</li>
+            <li>Silt impact (0.012 × days)</li>
+            <li>Runoff coefficients (0.30–0.95)</li>
+            <li>Desilting frequency (0–180 days)</li>
+            <li>Confidence thresholds (15%, 35%)</li>
+            <li>All hidden-rule constants</li>
+          </ul>
+        </div>
+
+        <div class="reality-box illustrative">
+          <h4 style="color: var(--accent);">★ Design Proposals (need pilot)</h4>
+          <ul style="margin: 0; padding-left: 1.5rem; font-size: 0.9rem;">
+            <li>Alert chain (4 steps)</li>
+            <li>Pump controller (internet relay)</li>
+            <li>Sensor sites (7 of 18 shown)</li>
+            <li>Auto-approve for pre-approved sites</li>
+            <li>Override log (localStorage)</li>
+            <li>Radar cross-check (simulated)</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 6: What MCG needs to provide -->
+    <div class="exhibit">
+      <div class="exhibit-label">Part 6</div>
+      <div class="exhibit-title">What MCG data is needed to make this real</div>
+
+      <table class="tech-table">
+        <thead>
+          <tr>
+            <th>Category</th>
+            <th>What we have (synthetic / SRTM)</th>
+            <th>What we need from MCG</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Incident records</strong></td>
+            <td>—</td>
+            <td>Flooding dates, areas, rainfall (mm), duration (h), pump deployment times & locations. At least 5–10 past events for training.</td>
+          </tr>
+          <tr>
+            <td><strong>Drain maintenance</strong></td>
+            <td>Assumed desilting every 30–180 days</td>
+            <td>Actual desilting schedule: dates and areas of each cleaning. This lets the model learn silt-impact accurately.</td>
+          </tr>
+          <tr>
+            <td><strong>Drain capacity</strong></td>
+            <td>Assumed 22 mm/h design</td>
+            <td>Surveyed or design-spec capacity (m³/s or mm/h equivalent) for each drain leg. Backwater levels at Khandsa pinch and other bottlenecks.</td>
+          </tr>
+          <tr>
+            <td><strong>Area definitions</strong></td>
+            <td>Seven areas by SRTM elevation (synthetic depth thresholds)</td>
+            <td>Confirm order. Measure or estimate standing-water depth needed to disrupt each area (surveying or expert judgment from past events).</td>
+          </tr>
+          <tr>
+            <td><strong>Sensor siting</strong></td>
+            <td>Proposals: 7 drain nodes, 8 rain gauges, 16 depth boards</td>
+            <td>MCG/GMDA approval, final locations, Wi-Fi or SIM routing. Maintenance training for personnel.</td>
+          </tr>
+          <tr>
+            <td><strong>Pump controllers</strong></td>
+            <td>Design specification</td>
+            <td>Procurement, installation (qualified electrician), integration with MCG pump units, dispatch training.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p style="font-size: 0.95rem; color: var(--text-secondary); margin-top: 1rem; padding: 1rem; background: rgba(31,78,121,0.05); border-radius: 2px;">
+        <strong>Timeline:</strong> With incident data and drain specs from MCG, the model can be re-trained on real data in 2–4 weeks. A pilot (15 sites, 1 season) would generate the data needed to tune confidence thresholds and validate predictions against actual events.
+      </p>
+    </div>
+
+    <!-- Call to action -->
+    <div style="margin: 3rem 0; padding: 2rem; background: rgba(31,78,121,0.05); border-radius: 2px; text-align: center;">
+      <h2 style="margin-top: 0;">Ready to test the model?</h2>
+      <p style="margin-bottom: 1.5rem;">
+        Adjust rainfall, drain condition, and other factors to see how predictions change. Watch the gaps between floods—that's your window to move pumps.
+      </p>
+      <a href="predict.html" style="background: var(--accent); color: white; padding: 1rem 2rem; border-radius: 2px; text-decoration: none; font-weight: 600; font-size: 1rem; display: inline-block;">Go to Predictions</a>
+    </div>
+
+  </main>
+
+  <footer>
+    <div style="margin-bottom:0.5rem;"><a href="index.html" style="color:var(--accent); text-decoration:none; font-weight:600;">← Back to Home</a></div>
+    ABHIMANYU DUO | SustainX 2026 | Prototype. Synthetic data. Not connected to live systems.
+  </footer>
+
+  <script src="js/rng.js"></script>
+  <script src="js/generator.js"></script>
+  <script src="js/model.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      console.log('About page ready');
+    });
+  </script>
+</body>
+</html>

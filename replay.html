@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>September 1 Replay | ABHIMANYU DUO</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .replay-header { background: #0B2239; color: white; padding: 1rem 2rem; }
+    .replay-header h2 { margin: 0; color: white; font-size: 1.3rem; }
+    .replay-container { display: grid; grid-template-rows: 1fr auto; height: calc(100vh - 120px); }
+    .replay-content { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; padding: 1.5rem; overflow-y: auto; background: #0B2239; }
+    .replay-column { background: white; border-radius: 8px; padding: 1.5rem; }
+    .replay-column h3 { margin-top: 0; color: #0B2239; }
+    .timeline-controls { padding: 1rem 2rem; background: white; border-top: 1px solid #ddd; }
+    .timeline-slider { width: 100%; margin: 1rem 0; }
+    .replay-map { height: 300px; border-radius: 6px; margin-bottom: 1rem; }
+    .layer-toggle { margin: 0.5rem 0; }
+    .layer-toggle label { display: flex; align-items: center; gap: 0.5rem; }
+    .layer-toggle input[type="checkbox"] { margin: 0; }
+    .fact-box { background: #EAF3F6; border-left: 4px solid #1B8FA6; padding: 1rem; margin: 0.5rem 0; border-radius: 4px; }
+    .illustration { background: #FFF3E0; border-left: 4px solid #F2A33A; padding: 1rem; margin: 0.5rem 0; border-radius: 4px; }
+    .hotspot-status { display: flex; align-items: center; gap: 0.5rem; margin: 0.25rem 0; }
+    .status-dot { width: 12px; height: 12px; border-radius: 50%; }
+    @media (max-width: 1024px) {
+      .replay-content { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="replay-header">
+    <h2>September 1, 2025: What Happened vs What Our System Would Show</h2>
+    <p style="margin: 0.5rem 0 0; font-size: 0.9rem; opacity: 0.9;">
+      Left: reported facts from SustainX case brief. Right: illustrative — what our AI system would have recommended in real time.
+    </p>
+  </div>
+
+  <div class="replay-container">
+    <div class="replay-content">
+      <!-- Left column: What Happened -->
+      <div class="replay-column">
+        <h3>📰 What Happened</h3>
+        <div id="what-happened"></div>
+      </div>
+
+      <!-- Right column: What System Would Show -->
+      <div class="replay-column">
+        <h3>🤖 What the System Would Have Shown <span class="badge illustrative">Illustrative</span></h3>
+
+        <div class="illustration">
+          <strong>T-24h: 24 hours before rain</strong><br>
+          Rainfall total: <strong>0 mm</strong><br>
+          Status: Green hotspots (all monitored)
+        </div>
+
+        <div class="illustration">
+          <strong>T-6h: 6 hours before heavy rain</strong><br>
+          Rainfall total: <strong>5 mm</strong><br>
+          IMD forecast: heavy rain in 6 hours<br>
+          Actions: Pre-position 7 pump units<br>
+          <span class="badge illustrative">Design target: 6-hour lead time</span>
+        </div>
+
+        <div class="illustration">
+          <strong>T-0: Rain begins (1 PM)</strong><br>
+          Rainfall total: <strong>15 mm</strong><br>
+          Status: 4 hotspots yellow, 16 green<br>
+          Actions: Activate citizen alerts
+        </div>
+
+        <div class="illustration">
+          <strong>T+2h: Peak rainfall (3 PM)</strong><br>
+          Rainfall total: <strong>75 mm</strong><br>
+          Status: 9 hotspots red, 5 amber<br>
+          Actions: Dispatch crews to 9 red sites<br>
+          Lead time for motorists: 2 hours
+        </div>
+
+        <div class="illustration">
+          <strong>T+4h: Rain ends (5 PM)</strong><br>
+          Rainfall total: <strong>133 mm</strong><br>
+          Status: Pumping at 12 sites<br>
+          <strong>Warning lead time achieved: 24 hours before rain onset</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- Timeline controls -->
+    <div class="timeline-controls">
+      <div style="display: flex; gap: 1rem; align-items: center; margin-bottom: 1rem;">
+        <button onclick="toggleMap()" class="btn small">📍 Toggle Map View</button>
+        <button onclick="playPause()" class="btn small">▶ Play</button>
+        <button onclick="resetTimeline()" class="btn secondary small">Reset</button>
+      </div>
+
+      <div id="map-container" style="display: none; margin-bottom: 1rem;">
+        <div id="replay-map" class="replay-map"></div>
+        <div style="font-size: 0.85rem; color: #666; display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; margin-top: 1rem;">
+          <div class="layer-toggle">
+            <label><input type="checkbox" id="terrain-toggle" onchange="updateMapLayers()"> Terrain</label>
+          </div>
+          <div class="layer-toggle">
+            <label><input type="checkbox" id="water-paths-toggle" checked onchange="updateMapLayers()"> Water paths</label>
+          </div>
+          <div class="layer-toggle">
+            <label><input type="checkbox" id="drain-toggle" checked onchange="updateMapLayers()"> Drain legs</label>
+          </div>
+          <div class="layer-toggle">
+            <label><input type="checkbox" id="sensors-toggle" onchange="updateMapLayers()"> Proposed sensors</label>
+          </div>
+        </div>
+        <p style="font-size: 0.75rem; color: #999; margin-top: 0.5rem;">Terrain: SRTM 30 m, ~500 m grid. Indicative, not hydraulic simulation.</p>
+      </div>
+
+      <div>
+        <label style="font-weight: 600;">Timeline: <span id="timeline-label">T-24h</span></label>
+        <input type="range" id="timeline-slider" class="timeline-slider" min="0" max="9" value="0" oninput="updateTimeline(this.value)">
+        <div style="display: grid; grid-template-columns: repeat(10, 1fr); gap: 0.5rem; font-size: 0.75rem; margin-top: 0.5rem;">
+          <div>T-24h</div><div>T-18h</div><div>T-12h</div><div>T-6h</div><div>T-0</div><div>T+1h</div><div>T+2h</div><div>T+3h</div><div>T+4h</div><div>T+12h</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <div style="margin-bottom:0.5rem;"><a href="index.html" style="color:var(--accent); text-decoration:none; font-weight:600;">← Back to Home</a></div>
+    ABHIMANYU DUO | SustainX 2026 | Prototype. Not connected to live data.
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/replay.js"></script>
+</body>
+</html>

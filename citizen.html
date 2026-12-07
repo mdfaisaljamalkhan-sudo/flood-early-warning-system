@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Citizen Alerts | ABHIMANYU DUO</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .citizen-header { background: linear-gradient(135deg, #3FA77A 0%, #1B8FA6 100%); color: white; padding: 2rem 1rem; text-align: center; }
+    .citizen-header h1 { color: white; margin-bottom: 0.5rem; }
+    .alert-cards-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; margin: 2rem 0; }
+    .alert-card-citizen { border-left: 4px solid #F2A33A; padding: 1rem; background: white; border-radius: 6px; }
+    .alert-card-citizen.red { border-left-color: #D9534F; }
+    .alert-road { font-weight: 600; font-size: 1.1rem; color: #0B2239; margin-bottom: 0.5rem; }
+    .alert-risk { display: inline-block; padding: 0.25rem 0.75rem; border-radius: 3px; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.5rem; }
+    .alert-risk.red { background: #D9534F; color: white; }
+    .alert-risk.amber { background: #F2A33A; color: white; }
+    .alert-time { font-size: 0.85rem; color: #666; }
+    .phone-frame-citizen { background: white; border: 8px solid #333; border-radius: 20px; overflow: hidden; max-width: 320px; margin: 2rem auto; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2); }
+    .phone-screen-citizen { background: #0B2239; padding: 1rem; min-height: 400px; color: white; font-family: 'Courier New', monospace; font-size: 0.85rem; }
+    .sms-line { margin: 0.5rem 0; padding: 0.5rem; background: rgba(255,255,255,0.1); border-radius: 4px; }
+    .sms-line strong { color: #1B8FA6; }
+    .alert-ladder { margin: 2rem 0; }
+    .ladder-row { display: grid; grid-template-columns: 150px 1fr 1fr; gap: 1rem; padding: 1rem; border-bottom: 1px solid #ddd; }
+    .ladder-row.header { background: #f0f0f0; font-weight: 600; }
+    .ladder-level { background: #E8F5E9; padding: 0.75rem; border-radius: 4px; font-weight: 500; }
+    .ladder-channels { font-size: 0.9rem; color: #666; }
+    .ivr-box { background: #f9f9f9; border: 1px solid #ddd; border-radius: 6px; padding: 1.5rem; margin: 2rem 0; }
+    .ivr-menu { font-family: 'Courier New', monospace; background: #0B2239; color: white; padding: 1rem; border-radius: 4px; margin: 1rem 0; }
+    .false-alarm-box { background: #E3F2FD; border-left: 4px solid #1B8FA6; padding: 1rem; margin: 1rem 0; border-radius: 4px; }
+    .false-alarm-box strong { color: #0B2239; }
+  </style>
+</head>
+<body>
+  <div class="citizen-header">
+    <img src="images/06-resident-view.png" alt="Resident alert view" style="max-width: 300px; border-radius: 8px; margin-bottom: 1rem;">
+    <h1>Citizen Flood Alerts</h1>
+    <p>Real-time, location-based warnings for residents and commuters</p>
+  </div>
+
+  <div class="container">
+    <!-- Alert example for red hotspots -->
+    <h2>Alerts for high-risk areas</h2>
+    <div class="alert-cards-grid">
+      <div class="alert-card-citizen red">
+        <div class="alert-risk red">Red: Avoid This Area</div>
+        <div class="alert-road">Khandsa Road</div>
+        <div class="alert-time">Today, 2–8 PM | High confidence</div>
+        <p style="margin: 0.5rem 0 0; font-size: 0.9rem; color: #333;">
+          Heavy rain expected. Drain pinch point at capacity. Use alternate routes. Emergency: 100.
+        </p>
+      </div>
+
+      <div class="alert-card-citizen red">
+        <div class="alert-risk red">Red: Avoid This Area</div>
+        <div class="alert-road">Subhash Chowk underpass</div>
+        <div class="alert-time">Today, 2–8 PM | High confidence</div>
+        <p style="margin: 0.5rem 0 0; font-size: 0.9rem; color: #333;">
+          Underpass flooding risk. Do not enter. Water may be deeper than it appears.
+        </p>
+      </div>
+
+      <div class="alert-card-citizen red">
+        <div class="alert-risk red">Red: Expect Delays</div>
+        <div class="alert-road">NH-48 corridor (all zones)</div>
+        <div class="alert-time">Today, 2–6 PM | Medium confidence</div>
+        <p style="margin: 0.5rem 0 0; font-size: 0.9rem; color: #333;">
+          Heavy congestion expected due to waterlogging at multiple points. Leave early or work from home if possible.
+        </p>
+      </div>
+    </div>
+
+    <!-- SMS Example -->
+    <h2>Alert Channels: SMS, Cell Broadcast, Web</h2>
+    <div class="phone-frame-citizen">
+      <div class="phone-screen-citizen">
+        <div style="text-align: center; margin-bottom: 1rem; border-bottom: 1px solid rgba(255,255,255,0.3); padding-bottom: 0.5rem;">
+          <strong>MCG FLOOD ALERT</strong>
+        </div>
+        <div class="sms-line"><strong>[SMS 1 of 2]</strong></div>
+        <div class="sms-line">FLOOD WARNING: Heavy rain likely 6PM–12AM today. Avoid Khandsa Rd and Subhash Chowk underpass. Info: mcg.gov.in/flood <span class="badge illustrative" style="display: inline; margin-left: 0;">Example</span></div>
+        <div class="sms-line" style="margin-top: 1rem;"><strong>[SMS 2 of 2: Hindi]</strong></div>
+        <div class="sms-line">जलभराव चेतावनी: आज शाम 6 से रात 12 बजे तक खांडसा रोड और सुभाष चौक अंडरपास से बचें। सहायता: mcg.gov.in/flood <span class="badge illustrative" style="display: inline; margin-left: 0;">Example</span></div>
+        <div class="sms-line" style="margin-top: 1rem;"><strong>Helpline:</strong> [To confirm]</div>
+      </div>
+    </div>
+
+    <!-- Alert Ladder -->
+    <h2>Alert Levels & Channels</h2>
+    <img src="images/07-alert-ladder.png" alt="Alert ladder diagram" style="width: 100%; border-radius: 8px; margin: 1rem 0;">
+
+    <div class="alert-ladder">
+      <div class="ladder-row header">
+        <div>Alert Level</div>
+        <div>Trigger</div>
+        <div>Channels</div>
+      </div>
+
+      <div class="ladder-row">
+        <div class="ladder-level">🟡 Watch (Amber)<br>40–69%</div>
+        <div class="ladder-channels">
+          <strong>Trigger:</strong> Medium confidence forecast<br>
+          Fresh sensors + declining trend
+        </div>
+        <div class="ladder-channels">
+          <strong>Channels:</strong> Web page only<br>
+          WhatsApp on request
+        </div>
+      </div>
+
+      <div class="ladder-row">
+        <div class="ladder-level">🔴 Warning (Red)<br>70%+, medium confidence</div>
+        <div class="ladder-channels">
+          <strong>Trigger:</strong> One missing data source<br>
+          (sensors, forecast, or history)
+        </div>
+        <div class="ladder-channels">
+          <strong>Channels:</strong> Location SMS (affected area only)<br>
+          Web page, WhatsApp
+        </div>
+      </div>
+
+      <div class="ladder-row">
+        <div class="ladder-level">🔴 Act (Red)<br>70%+, high confidence</div>
+        <div class="ladder-channels">
+          <strong>Trigger:</strong> Fresh sensors + steady forecast<br>
+          + past record at site
+        </div>
+        <div class="ladder-channels">
+          <strong>Channels:</strong> SMS + cell broadcast (SACHET)<br>
+          Voice line, street boards, web page
+        </div>
+      </div>
+    </div>
+
+    <div style="background: #F5F5F5; padding: 1rem; border-radius: 6px; margin: 1rem 0; font-size: 0.85rem;">
+      <strong>Delivery channels (capability to be confirmed):</strong><br>
+      Location SMS & cell broadcast via NDMA/C-DOT SACHET (who can send: MCG, GMDA, or Haryana SDMA — <span class="badge illustrative">TO CONFIRM</span>) | Voice line (automated) | WhatsApp (request-based) | Web page | Street boards (manual deployment)
+    </div>
+
+    <!-- IVR -->
+    <h2>Helpline IVR (automated voice)</h2>
+    <div class="ivr-box">
+      <p style="margin-top: 0;"><strong>Call MCG Flood Helpline</strong> (number TBD) for:</p>
+      <div class="ivr-menu">
+Press 1: Hotspots in my area<br>
+Press 2: Road closures<br>
+Press 3: Drain status (last 6 hours)<br>
+Press 4: Forecast for my ward<br>
+Press 9: Report waterlogging<br>
+<br>
+Language / भाषा:<br>
+Press * for English<br>
+Press # for हिंदी
+      </div>
+      <p style="font-size: 0.85rem; color: #666; margin-bottom: 0;">
+        <strong>Note:</strong> IVR data refreshes every 15 minutes. Report line (Press 9) logs location, time, description to MCG GIS database for follow-up.
+      </p>
+    </div>
+
+    <!-- Handling false alarms -->
+    <h2>How false alarms are handled</h2>
+    <div class="false-alarm-box">
+      <strong>Every alert and outcome is logged</strong><br>
+      <ul style="margin: 0.5rem 0 0; padding-left: 1.5rem;">
+        <li>Alert issued? → Alert + confidence level + channels + time</li>
+        <li>Actual event? → Flood depth, duration, impact recorded</li>
+        <li>No flood? → Recorded as "no event"</li>
+      </ul>
+    </div>
+
+    <div class="false-alarm-box">
+      <strong>Thresholds reviewed after repeated false alarms</strong><br>
+      <ul style="margin: 0.5rem 0 0; padding-left: 1.5rem;">
+        <li>If > 2 red alerts in one month with no events, confidence factors re-tuned</li>
+        <li>If > 1 missed event (flooding occurred, alert not issued), system reviewed with MCG</li>
+      </ul>
+    </div>
+
+    <div class="false-alarm-box">
+      <strong>Monthly accuracy report published</strong><br>
+      <ul style="margin: 0.5rem 0 0; padding-left: 1.5rem;">
+        <li>Hit rate = (alerts issued with events) / (total alerts)</li>
+        <li>False alarm ratio = (alerts with no events) / (total alerts)</li>
+        <li><strong>Target to be set in pilot</strong> — not a fixed number now</li>
+      </ul>
+    </div>
+
+    <div style="background: white; border: 1px solid #ddd; padding: 1rem; border-radius: 6px; margin: 2rem 0; font-size: 0.9rem;">
+      <strong>No made-up hit-rate shown here.</strong> The accuracy target will be set during the pilot phase after the system learns hotspot behaviour, sensor reliability, and MCG's response time.
+    </div>
+  </div>
+
+  <footer>
+    <div style="margin-bottom:0.5rem;"><a href="index.html" style="color:var(--accent); text-decoration:none; font-weight:600;">← Back to Home</a></div>
+    ABHIMANYU DUO | SustainX 2026 | Prototype. Not connected to live data.
+  </footer>
+
+  <script src="js/data.js"></script>
+  <script src="js/citizen.js"></script>
+</body>
+</html>

@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Detection of Green Spaces | ABHIMANYU DUO</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
+  <style>
+    #green-video {
+      width: 100%;
+      max-width: 720px;
+      border-radius: 4px;
+      background: #111;
+      display: block;
+      transform: scaleX(-1);
+    }
+    .cam-wrap {
+      position: relative;
+      display: inline-block;
+      width: 100%;
+      max-width: 720px;
+    }
+    #detect-canvas {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      transform: scaleX(-1);
+    }
+    .cam-hud {
+      position: absolute;
+      top: 8px; right: 8px;
+      background: rgba(0,0,0,0.8);
+      color: #7CFC00;
+      padding: 8px 12px;
+      border-radius: 4px;
+      font: 600 13px/1.4 'Courier New', monospace;
+      pointer-events: none;
+      z-index: 5;
+      transform: scaleX(-1);
+    }
+    .detect-bar { margin: 12px 0; max-width: 720px; }
+    .detect-bar-track { height: 8px; background: #e0e0e0; border-radius: 4px; overflow: hidden; }
+    .detect-bar-fill { height: 100%; width: 0%; background: linear-gradient(to right, #90EE90, #3F7D5B, #1B5E20); transition: width 0.15s; }
+    .detect-label { display: flex; justify-content: space-between; font: 600 14px/1.4 Georgia, serif; margin-top: 4px; max-width: 720px; }
+    .detect-label .pct { font-family: 'Courier New', monospace; }
+    .detected-object { font-size: 0.85rem; color: var(--text-secondary); margin-top: 4px; max-width: 720px; font-family: 'Courier New', monospace; }
+
+    .green-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: 1.5rem 0; max-width: 720px; }
+    .green-stat { background: var(--paper); border: 1px solid var(--hairline); border-radius: 4px; padding: 1.25rem; text-align: center; }
+    .green-stat-value { font-size: 2rem; font-weight: 700; color: #3F7D5B; font-family: 'Courier New', monospace; }
+    .green-stat-label { font-size: 0.75rem; color: var(--text-secondary); margin-top: 4px; }
+
+    .greenery-detected { animation: greenPulse 1.5s infinite; }
+    @keyframes greenPulse { 0%,100% { opacity:1; } 50% { opacity:0.7; } }
+
+    .detection-log { background: var(--paper); border: 1px solid var(--hairline); padding: 1rem; border-radius: 2px; max-height: 250px; overflow-y: auto; font-size: 0.85rem; max-width: 720px; }
+    .log-entry { padding: 0.5rem 0; border-bottom: 1px solid var(--hairline); display: grid; grid-template-columns: auto 1fr; gap: 1rem; }
+    .log-entry:last-child { border-bottom: none; }
+    .log-time { font-family: 'Courier New', monospace; color: var(--text-secondary); min-width: 70px; }
+    .log-event { font-weight: 600; }
+
+    @media (max-width: 768px) { .green-stats { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ABHIMANYU DUO</h1>
+    <p>AI Detection of Green Spaces</p>
+  </header>
+
+  <main>
+    <h1>Point the camera at greenery. AI identifies plants, pots &amp; green spaces.</h1>
+
+    <div id="cam-status" style="color: var(--text-secondary); margin-bottom: 8px;">Loading AI model&hellip;</div>
+
+    <div class="cam-wrap" id="cam-wrap" style="display:none;">
+      <video id="green-video" autoplay playsinline muted></video>
+      <canvas id="detect-canvas"></canvas>
+      <div class="cam-hud">
+        <div id="hud-status">Scanning&hellip;</div>
+        <div id="hud-conf">0%</div>
+      </div>
+    </div>
+
+    <div class="detect-bar">
+      <div class="detect-bar-track"><div class="detect-bar-fill" id="conf-fill"></div></div>
+      <div class="detect-label">
+        <span id="detect-state">Loading model&hellip;</span>
+        <span class="pct" id="detect-pct">0%</span>
+      </div>
+    </div>
+    <div class="detected-object" id="detected-object"></div>
+
+    <!-- Green Space Stats -->
+    <div class="green-stats">
+      <div class="green-stat">
+        <div class="green-stat-value" id="green-pct">0%</div>
+        <div class="green-stat-label">Green Coverage</div>
+      </div>
+      <div class="green-stat">
+        <div class="green-stat-value" id="plant-count">0</div>
+        <div class="green-stat-label">Plants Detected</div>
+      </div>
+      <div class="green-stat">
+        <div class="green-stat-value" id="detection-time">00:00</div>
+        <div class="green-stat-label">Detection Time</div>
+      </div>
+    </div>
+
+    <!-- Green Space Analysis -->
+    <div class="exhibit">
+      <div class="exhibit-label">Analysis</div>
+      <div class="exhibit-title">Green Space Index</div>
+      <div style="margin: 1rem 0;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+          <span style="font-weight:600;">Green Density</span>
+          <span id="density-label" style="font-family:'Courier New',monospace; color:#3F7D5B; font-weight:600;">—</span>
+        </div>
+        <div style="height:12px; background:#e0e0e0; border-radius:6px; overflow:hidden;">
+          <div id="density-fill" style="height:100%; width:0%; background: linear-gradient(to right, #90EE90, #3F7D5B); border-radius:6px; transition: width 0.3s;"></div>
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-top:1rem;">
+        <div style="background:var(--cream); padding:0.75rem; border-radius:4px;">
+          <div style="font-size:0.75rem; color:var(--text-secondary);">Detection Method</div>
+          <div style="font-weight:600; margin-top:4px;">COCO-SSD + HSV Analysis</div>
+        </div>
+        <div style="background:var(--cream); padding:0.75rem; border-radius:4px;">
+          <div style="font-size:0.75rem; color:var(--text-secondary);">Model</div>
+          <div style="font-weight:600; margin-top:4px;">TensorFlow.js (Browser)</div>
+        </div>
+      </div>
+      <div class="exhibit-source" style="margin-top:1rem;">
+        <strong>Dual detection:</strong> Object recognition (potted plants, planters) + pixel-level green colour analysis for comprehensive greenery coverage.
+      </div>
+    </div>
+
+    <!-- Detection Log -->
+    <div class="exhibit">
+      <div class="exhibit-label">Log</div>
+      <div class="exhibit-title">Detection Record</div>
+      <div class="detection-log" id="detection-log">
+        <div style="color:var(--text-secondary); text-align:center; padding:2rem;">No detections yet.</div>
+      </div>
+      <div style="margin-top:1rem;">
+        <button onclick="clearGreenLog()" class="small secondary">Clear Log</button>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div style="margin-bottom:0.5rem;"><a href="index.html" style="color:var(--accent); text-decoration:none; font-weight:600;">← Back to Home</a></div>
+    ABHIMANYU DUO | SustainX 2026 | Prototype. AI-powered green space detection.
+  </footer>
+
+  <script>
+    // ---- Greenery-related COCO-SSD classes ----
+    const GREEN_CLASSES = ['potted plant', 'vase'];
+
+    // ---- HSV green detection thresholds ----
+    const GREEN_H_MIN = 35;
+    const GREEN_H_MAX = 85;
+    const GREEN_S_MIN = 30;
+    const GREEN_V_MIN = 30;
+    const GREEN_COVERAGE_THRESHOLD = 0.04; // 4% of frame = greenery detected
+
+    // ---- State ----
+    let videoEl, detectCan, detectCtx, analysisCan, analysisCtx;
+    let model = null;
+    let greenDetected = false;
+    let greenConfidence = 0;
+    let lastGreenTime = null;
+    let detecting = false;
+    let detectionStartTime = null;
+    let detectionTimerInterval = null;
+    let greenLog = [];
+
+    // ---- Init ----
+    document.addEventListener('DOMContentLoaded', async () => {
+      videoEl = document.getElementById('green-video');
+      detectCan = document.getElementById('detect-canvas');
+      detectCtx = detectCan.getContext('2d');
+
+      // Hidden canvas for pixel analysis
+      analysisCan = document.createElement('canvas');
+      analysisCtx = analysisCan.getContext('2d', { willReadFrequently: true });
+
+      document.getElementById('cam-status').textContent = 'Loading AI model (first load may take a few seconds)…';
+      try {
+        model = await cocoSsd.load();
+        document.getElementById('cam-status').textContent = 'AI model loaded. Starting camera…';
+      } catch (err) {
+        document.getElementById('cam-status').textContent = 'Failed to load AI model. Check internet connection.';
+        console.error('Model load error:', err);
+        return;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }
+        });
+        videoEl.srcObject = stream;
+        await videoEl.play();
+
+        const onReady = () => {
+          detectCan.width = videoEl.videoWidth;
+          detectCan.height = videoEl.videoHeight;
+          analysisCan.width = videoEl.videoWidth;
+          analysisCan.height = videoEl.videoHeight;
+          document.getElementById('cam-wrap').style.display = 'inline-block';
+          document.getElementById('cam-status').textContent = 'Scanning for greenery…';
+          document.getElementById('detect-state').textContent = 'Clear';
+          tick();
+        };
+
+        if (videoEl.readyState >= 2) {
+          onReady();
+        } else {
+          videoEl.addEventListener('loadeddata', onReady);
+        }
+      } catch (err) {
+        console.warn('Camera error:', err);
+        document.getElementById('cam-status').textContent = 'Camera not available.';
+      }
+    });
+
+    // ---- RGB to HSV ----
+    function rgbToHsv(r, g, b) {
+      r /= 255; g /= 255; b /= 255;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      const d = max - min;
+      let h = 0, s = max === 0 ? 0 : d / max, v = max;
+      if (d !== 0) {
+        if (max === r) h = ((g - b) / d + 6) % 6;
+        else if (max === g) h = (b - r) / d + 2;
+        else h = (r - g) / d + 4;
+        h *= 60;
+      }
+      return [h, s * 100, v * 100];
+    }
+
+    // ---- Green pixel analysis with texture variance ----
+    function analyseGreenCoverage() {
+      analysisCtx.drawImage(videoEl, 0, 0);
+      const w = analysisCan.width, h = analysisCan.height;
+      const step = 4;
+      const imgData = analysisCtx.getImageData(0, 0, w, h).data;
+      let greenPixels = 0, totalSampled = 0;
+      let greenValues = [];
+
+      for (let y = 0; y < h; y += step) {
+        for (let x = 0; x < w; x += step) {
+          const i = (y * w + x) * 4;
+          const r = imgData[i], g = imgData[i+1], b = imgData[i+2];
+          const [hue, sat, val] = rgbToHsv(r, g, b);
+          if (hue >= GREEN_H_MIN && hue <= GREEN_H_MAX && sat >= GREEN_S_MIN && val >= GREEN_V_MIN) {
+            greenPixels++;
+            greenValues.push(g);
+          }
+          totalSampled++;
+        }
+      }
+
+      const coverage = totalSampled > 0 ? greenPixels / totalSampled : 0;
+
+      // Texture variance: plants have varied green intensities, paper is uniform
+      let textureScore = 0;
+      if (greenValues.length > 10) {
+        const mean = greenValues.reduce((a, b) => a + b, 0) / greenValues.length;
+        const variance = greenValues.reduce((s, v) => s + (v - mean) * (v - mean), 0) / greenValues.length;
+        // High variance = real plant (leaves, shadows, stems). Low variance = flat surface (paper)
+        // Typical plant variance: 200-2000+. Paper: <100.
+        textureScore = Math.min(variance / 400, 1.0);
+      }
+
+      return { coverage, textureScore, isNatural: textureScore > 0.25 };
+    }
+
+    // ---- Detection loop ----
+    async function tick() {
+      if (detecting) { requestAnimationFrame(tick); return; }
+      detecting = true;
+
+      try {
+        const predictions = await model.detect(videoEl);
+        const greenAnalysis = analyseGreenCoverage();
+        const greenObjects = predictions.filter(p => GREEN_CLASSES.includes(p.class));
+        const plantCount = Math.min(greenObjects.length, 3);
+
+        // Draw bounding boxes
+        detectCtx.clearRect(0, 0, detectCan.width, detectCan.height);
+
+        let plantNum = 0;
+        for (const pred of predictions) {
+          const isPlant = GREEN_CLASSES.includes(pred.class);
+          const [x, y, w, h] = pred.bbox;
+
+          if (isPlant) {
+            plantNum++;
+            detectCtx.strokeStyle = '#3F7D5B';
+            detectCtx.lineWidth = 3;
+            detectCtx.strokeRect(x, y, w, h);
+
+            detectCtx.fillStyle = 'rgba(63, 125, 91, 0.15)';
+            detectCtx.fillRect(x, y, w, h);
+
+            detectCtx.fillStyle = '#3F7D5B';
+            detectCtx.font = 'bold 14px Courier New';
+            const label = 'plant ' + plantNum + ' — ' + Math.round(pred.score * 100) + '%';
+            detectCtx.fillRect(x, y - 20, detectCtx.measureText(label).width + 8, 20);
+            detectCtx.fillStyle = '#fff';
+            detectCtx.fillText(label, x + 4, y - 5);
+          }
+        }
+
+        // Confidence logic:
+        // Primary: COCO-SSD plant detection (required for "GREENERY DETECTED")
+        // Secondary: green coverage + texture (displayed but doesn't trigger alone)
+        let objectConf = 0;
+        if (greenObjects.length > 0) {
+          objectConf = greenObjects.reduce((a, b) => a.score > b.score ? a : b).score;
+        }
+
+        // Green coverage with texture gives a "natural greenery" boost
+        const hasNaturalGreen = greenAnalysis.coverage >= GREEN_COVERAGE_THRESHOLD && greenAnalysis.isNatural;
+
+        // Detection requires COCO-SSD plant OR (high green coverage WITH natural texture)
+        const isPlantDetected = greenObjects.length > 0 || (hasNaturalGreen && greenAnalysis.coverage >= 0.10);
+
+        if (isPlantDetected) {
+          greenConfidence = greenObjects.length > 0
+            ? Math.max(objectConf, greenAnalysis.coverage * greenAnalysis.textureScore)
+            : greenAnalysis.coverage * greenAnalysis.textureScore;
+        } else {
+          greenConfidence = 0;
+        }
+
+        if (isPlantDetected) {
+          if (!lastGreenTime) lastGreenTime = Date.now();
+          if (Date.now() - lastGreenTime > 1000) {
+            if (!greenDetected) {
+              greenDetected = true;
+              startDetectionTimer();
+              addGreenLog('Greenery detected',
+                plantCount > 0
+                  ? plantCount + ' plant(s) identified (' + Math.round(greenConfidence * 100) + '% confidence)'
+                  : 'Natural greenery: ' + Math.round(greenAnalysis.coverage * 100) + '% coverage');
+            }
+          }
+        } else {
+          if (greenDetected) {
+            addGreenLog('Greenery lost', 'No longer in frame');
+            stopDetectionTimer();
+          }
+          greenConfidence = 0;
+          lastGreenTime = null;
+          greenDetected = false;
+        }
+
+        // Update UI
+        const pct = Math.round(greenConfidence * 100);
+        document.getElementById('conf-fill').style.width = pct + '%';
+        document.getElementById('detect-pct').textContent = pct + '%';
+        document.getElementById('hud-conf').textContent = pct + '%';
+        document.getElementById('green-pct').textContent = Math.round(greenAnalysis.coverage * 100) + '%';
+        document.getElementById('plant-count').textContent = plantCount;
+
+        // Density bar
+        const covPct = Math.round(greenAnalysis.coverage * 100);
+        document.getElementById('density-fill').style.width = covPct + '%';
+        let densityLabel = 'No greenery';
+        if (!greenAnalysis.isNatural && greenAnalysis.coverage >= GREEN_COVERAGE_THRESHOLD) {
+          densityLabel = 'Flat surface (not plant)';
+        } else if (greenAnalysis.coverage >= 0.4) densityLabel = 'Dense vegetation';
+        else if (greenAnalysis.coverage >= 0.2) densityLabel = 'Moderate greenery';
+        else if (greenAnalysis.coverage >= 0.08) densityLabel = 'Light greenery';
+        else if (greenAnalysis.coverage >= GREEN_COVERAGE_THRESHOLD) densityLabel = 'Sparse greenery';
+        document.getElementById('density-label').textContent = densityLabel;
+
+        if (greenDetected) {
+          document.getElementById('detect-state').textContent = 'GREENERY DETECTED';
+          document.getElementById('detect-state').style.color = '#3F7D5B';
+          document.getElementById('hud-status').textContent = '🌿 GREENERY';
+          document.getElementById('hud-status').style.color = '#7CFC00';
+
+          const details = [];
+          if (plantCount > 0) details.push(plantCount + ' plant(s)');
+          details.push(covPct + '% green coverage');
+          if (greenAnalysis.isNatural) details.push('natural texture ✓');
+          document.getElementById('detected-object').textContent = 'Detected: ' + details.join(' · ');
+        } else {
+          document.getElementById('detect-state').textContent = 'Clear';
+          document.getElementById('detect-state').style.color = '#999';
+          document.getElementById('hud-status').textContent = '○ Scanning…';
+          document.getElementById('hud-status').style.color = '#7CFC00';
+          document.getElementById('detected-object').textContent =
+            greenAnalysis.coverage >= GREEN_COVERAGE_THRESHOLD && !greenAnalysis.isNatural
+              ? 'Green detected but flat texture — not a plant'
+              : '';
+        }
+      } catch (err) {
+        console.warn('Detection error:', err);
+      }
+
+      detecting = false;
+      requestAnimationFrame(tick);
+    }
+
+    // ---- Detection timer ----
+    function startDetectionTimer() {
+      if (detectionTimerInterval) return;
+      detectionStartTime = Date.now();
+      detectionTimerInterval = setInterval(() => {
+        const sec = Math.floor((Date.now() - detectionStartTime) / 1000);
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        document.getElementById('detection-time').textContent =
+          String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+      }, 1000);
+    }
+    function stopDetectionTimer() {
+      if (detectionTimerInterval) {
+        clearInterval(detectionTimerInterval);
+        detectionTimerInterval = null;
+        detectionStartTime = null;
+      }
+    }
+
+    // ---- Log ----
+    function addGreenLog(event, description) {
+      const time = new Date().toLocaleTimeString();
+      greenLog.push({ time, event, description });
+      renderGreenLog();
+    }
+    function renderGreenLog() {
+      const el = document.getElementById('detection-log');
+      if (!greenLog.length) {
+        el.innerHTML = '<div style="color:var(--text-secondary);text-align:center;padding:2rem;">No detections yet.</div>';
+        return;
+      }
+      el.innerHTML = greenLog.map(e =>
+        '<div class="log-entry"><div class="log-time">' + e.time + '</div><div><div class="log-event">' + e.event + '</div><div style="font-size:0.75rem;color:var(--text-secondary);">' + e.description + '</div></div></div>'
+      ).join('');
+    }
+    function clearGreenLog() {
+      greenLog = [];
+      renderGreenLog();
+    }
+  </script>
+</body>
+</html>

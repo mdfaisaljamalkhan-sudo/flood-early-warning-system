@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prediction Model | ABHIMANYU DUO</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .controls-panel { background: var(--paper); padding: 2rem; border-radius: 2px; margin-bottom: 2rem; border: 1px solid var(--hairline); }
+    .slider-container { display: flex; align-items: center; gap: 1rem; margin-top: 0.5rem; }
+    .slider-container input[type="range"] { flex: 1; }
+    .slider-value { font-weight: 700; font-family: 'Courier New', monospace; min-width: 60px; text-align: right; font-size: 1.1rem; color: var(--accent); }
+    .factor-group { margin-bottom: 2rem; }
+    .factor-group:last-child { margin-bottom: 0; }
+    .factor-label { font-weight: 600; font-size: 1rem; }
+    .factor-hint { font-size: 0.85rem; color: var(--text-secondary); margin-top: 4px; }
+
+    .bar-chart { margin: 1.5rem 0; }
+    .bar-row { display: grid; grid-template-columns: 160px 1fr 60px; gap: 12px; align-items: center; margin-bottom: 1rem; }
+    .bar-name { font-weight: 600; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bar-track { height: 32px; background: #e8e3d9; border-radius: 4px; overflow: hidden; position: relative; }
+    .bar-fill { height: 100%; border-radius: 4px; transition: width 0.6s ease; display: flex; align-items: center; padding-left: 8px; }
+    .bar-fill span { font: 600 12px/1 'Courier New', monospace; color: white; white-space: nowrap; }
+    .bar-time { font: 700 0.95rem/1 'Courier New', monospace; color: var(--ink); }
+    .bar-safe { background: linear-gradient(to right, #3F7D5B, #5AAF7B); }
+    .bar-warning { background: linear-gradient(to right, #C98A1B, #E8A832); }
+    .bar-danger { background: linear-gradient(to right, #B3382C, #D94A3E); }
+    .bar-noflood { background: #c5c0b6; }
+
+    .alert-banner {
+      display: none;
+      background: linear-gradient(135deg, #B3382C, #8B1A1A);
+      color: white;
+      padding: 1.5rem 2rem;
+      border-radius: 4px;
+      margin: 1.5rem 0;
+      animation: alertSlide 0.4s ease-out;
+    }
+    .alert-banner.visible { display: block; }
+    @keyframes alertSlide { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    .alert-banner h3 { margin: 0 0 0.5rem; font-family: Georgia, serif; font-size: 1.2rem; }
+    .alert-banner p { margin: 0; font-size: 0.95rem; opacity: 0.9; }
+    .alert-items { margin-top: 1rem; }
+    .alert-item { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid rgba(255,255,255,0.2); font-size: 0.9rem; }
+    .alert-item:first-child { border-top: none; }
+    .alert-sent { margin-top: 1rem; padding: 0.75rem 1rem; background: rgba(255,255,255,0.15); border-radius: 4px; font-weight: 600; font-size: 0.9rem; display: flex; align-items: center; gap: 8px; }
+    .alert-sent .dot { width: 8px; height: 8px; background: #7CFC00; border-radius: 50%; animation: blink 1s infinite; }
+    @keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
+
+    .preset-row { display: flex; gap: 0.75rem; margin-bottom: 2rem; flex-wrap: wrap; }
+    .preset-row button { flex: 1; min-width: 140px; padding: 0.75rem; font-size: 0.85rem; }
+
+    @media (max-width: 768px) {
+      .bar-row { grid-template-columns: 120px 1fr 50px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ABHIMANYU DUO</h1>
+    <p>Prediction Model: Time to Flooding</p>
+  </header>
+
+  <main>
+    <h1>Adjust the three factors. Watch which areas flood first.</h1>
+    <p style="font-size: 1.1rem; color: var(--text-secondary); margin-bottom: 2rem;">
+      The model predicts when each low-lying area in Gurugram will flood. When flooding is imminent, an alert is sent to the MCG duty officer.
+    </p>
+
+    <div class="controls-panel">
+      <div class="preset-row">
+        <button onclick="applyPreset('sep1')">1 Sep 2025 Storm</button>
+        <button onclick="applyPreset('moderate')">Moderate Rain</button>
+        <button onclick="applyPreset('light')">Light Rain</button>
+        <button onclick="applyPreset('extreme')">Extreme Burst</button>
+      </div>
+
+      <div class="factor-group">
+        <div class="factor-label">Rainfall Intensity</div>
+        <div class="factor-hint">How hard it's raining (mm per hour)</div>
+        <div class="slider-container">
+          <input type="range" id="intensity" min="5" max="60" value="33" step="1" oninput="updatePrediction()">
+          <span class="slider-value" id="intensity-value">33 mm/h</span>
+        </div>
+      </div>
+
+      <div class="factor-group">
+        <div class="factor-label">Drain Condition</div>
+        <div class="factor-hint">Days since last desilting — dirty drains flood faster</div>
+        <div class="slider-container">
+          <input type="range" id="silt" min="0" max="180" value="90" step="10" oninput="updatePrediction()">
+          <span class="slider-value" id="silt-value">90 days</span>
+        </div>
+      </div>
+
+      <div class="factor-group">
+        <div class="factor-label">Paved Area</div>
+        <div class="factor-hint">More pavement = more runoff = floods sooner</div>
+        <div class="slider-container">
+          <input type="range" id="pavement" min="30" max="95" value="80" step="5" oninput="updatePrediction()">
+          <span class="slider-value" id="pavement-value">80%</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="alert-banner" id="alert-banner">
+      <h3>Flood Alert Dispatched to MCG Officer</h3>
+      <p id="alert-summary"></p>
+      <div class="alert-items" id="alert-items"></div>
+      <div class="alert-sent">
+        <span class="dot"></span>
+        Alert sent to MCG Duty Officer at <span id="alert-time"></span>
+      </div>
+    </div>
+
+    <div class="exhibit">
+      <div class="exhibit-label">Prediction</div>
+      <div class="exhibit-title" id="chart-title">Flood Timeline — 7 Areas by Elevation</div>
+      <div class="bar-chart" id="bar-chart"></div>
+      <div class="exhibit-source">
+        <strong>Source:</strong> Hydrological model using drain capacity, silt coefficient, runoff formula, and catchment ratio. <span class="tag synthetic">SYNTHETIC DATA</span>
+      </div>
+    </div>
+
+    <div class="note">
+      <strong>How to read:</strong> Each bar shows how many minutes until that area floods. Shorter bars = floods sooner = more urgent. Red bars need immediate action. Areas with no bar are safe in this scenario.
+    </div>
+  </main>
+
+  <footer>
+    <div style="margin-bottom:0.5rem;"><a href="index.html" style="color:var(--accent); text-decoration:none; font-weight:600;">&larr; Back to Home</a></div>
+    ABHIMANYU DUO | SustainX 2026 | Prototype. Synthetic data. Not connected to live systems.
+  </footer>
+
+  <script>
+    // ---- All data and logic inline — no external dependencies ----
+
+    var AREAS = [
+      { name: 'Sector 9A',         elev: 213, h: 5 },
+      { name: 'Bajghera Underpass', elev: 216, h: 10 },
+      { name: 'Surat Nagar',       elev: 217, h: 16 },
+      { name: 'Rajendra Park',     elev: 219, h: 24 },
+      { name: 'Khandsa Road',      elev: 223, h: 34 },
+      { name: 'Sheetla Mata Road', elev: 227, h: 44 },
+      { name: 'Subhash Chowk',     elev: 229, h: 55 }
+    ];
+
+    var DEFAULTS = { D: 4, A24: 20, B: 0.5 };
+    var previousAlertAreas = [];
+
+    function predictFlood(I, S, P) {
+      var D = DEFAULTS.D;
+      var A24 = DEFAULTS.A24;
+      var B = DEFAULTS.B;
+
+      var designRain = 22;
+      var silt = Math.min(0.55, 0.012 * S);
+      var cap = designRain * (1 - silt) * (1 - 0.5 * B);
+      var runoff = Math.min(0.97, 0.30 + 0.60 * P + 0.003 * Math.min(A24, 100));
+      var net = Math.max(0, I * runoff - cap);
+      var rise = net * 15 / 600; // cm per minute
+
+      var results = [];
+      for (var i = 0; i < AREAS.length; i++) {
+        var area = AREAS[i];
+        var timeToFlood = null;
+        var floods = false;
+        var floodChance = 0;
+
+        if (rise > 0) {
+          var t = 5 + area.h / rise;
+          if (t <= D * 60) {
+            floods = true;
+            timeToFlood = Math.round(t);
+            floodChance = Math.min(0.99, 0.6 + (net / (I * runoff)) * 0.4);
+          } else {
+            floodChance = Math.max(0.05, 0.4 * (D * 60) / t);
+          }
+        }
+
+        results.push({
+          areaName: area.name,
+          areaElev: area.elev,
+          timeToFlood: timeToFlood,
+          floods: floods,
+          floodChance: floodChance
+        });
+      }
+
+      return results;
+    }
+
+    function applyPreset(preset) {
+      var presets = {
+        sep1:     { I: 33, S: 90,  P: 80 },
+        moderate: { I: 15, S: 60,  P: 70 },
+        light:    { I: 8,  S: 30,  P: 60 },
+        extreme:  { I: 55, S: 150, P: 90 }
+      };
+      var p = presets[preset];
+      document.getElementById('intensity').value = p.I;
+      document.getElementById('silt').value = p.S;
+      document.getElementById('pavement').value = p.P;
+      updatePrediction();
+    }
+
+    function updatePrediction() {
+      var I = parseFloat(document.getElementById('intensity').value);
+      var S = parseFloat(document.getElementById('silt').value);
+      var P = parseFloat(document.getElementById('pavement').value) / 100;
+
+      document.getElementById('intensity-value').textContent = I + ' mm/h';
+      document.getElementById('silt-value').textContent = S + ' days';
+      document.getElementById('pavement-value').textContent = Math.round(P * 100) + '%';
+
+      var results = predictFlood(I, S, P);
+      renderBarChart(results);
+      checkAlerts(results);
+    }
+
+    function renderBarChart(results) {
+      var container = document.getElementById('bar-chart');
+      var floodingAreas = results.filter(function(r) { return r.floods; });
+      var maxTime = 120;
+      for (var i = 0; i < results.length; i++) {
+        if (results[i].timeToFlood && results[i].timeToFlood > maxTime) maxTime = results[i].timeToFlood;
+      }
+
+      var html = '';
+      for (var i = 0; i < results.length; i++) {
+        var item = results[i];
+        var floods = item.floods;
+        var t = item.timeToFlood;
+        var pct = floods ? Math.max((t / maxTime) * 100, 8) : 0;
+
+        var barClass = 'bar-noflood';
+        var timeText = 'Safe';
+        var timeColor = 'var(--text-secondary)';
+
+        if (floods) {
+          if (t <= 30) { barClass = 'bar-danger'; timeColor = 'var(--red)'; }
+          else if (t <= 60) { barClass = 'bar-warning'; timeColor = 'var(--amber)'; }
+          else { barClass = 'bar-safe'; timeColor = 'var(--green)'; }
+          timeText = t + ' min';
+        }
+
+        var chanceText = floods ? Math.round(item.floodChance * 100) + '% risk' : '';
+
+        html += '<div class="bar-row">' +
+          '<div class="bar-name">' + item.areaName + '</div>' +
+          '<div class="bar-track">' +
+            '<div class="bar-fill ' + barClass + '" style="width:' + (floods ? pct : 0) + '%">' +
+              '<span>' + chanceText + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="bar-time" style="color:' + timeColor + '">' + timeText + '</div>' +
+        '</div>';
+      }
+
+      container.innerHTML = html;
+
+      var title = document.getElementById('chart-title');
+      if (floodingAreas.length === 0) {
+        title.textContent = 'No flooding expected — all 7 areas safe';
+      } else {
+        var earliest = floodingAreas[0].timeToFlood;
+        for (var j = 1; j < floodingAreas.length; j++) {
+          if (floodingAreas[j].timeToFlood < earliest) earliest = floodingAreas[j].timeToFlood;
+        }
+        title.textContent = floodingAreas.length + ' of 7 areas at risk — earliest in ' + earliest + ' min';
+      }
+    }
+
+    function checkAlerts(results) {
+      var banner = document.getElementById('alert-banner');
+      var dangerAreas = results.filter(function(a) { return a.floods; });
+
+      if (dangerAreas.length === 0) {
+        banner.classList.remove('visible');
+        previousAlertAreas = [];
+        return;
+      }
+
+      dangerAreas.sort(function(a, b) { return a.timeToFlood - b.timeToFlood; });
+
+      var currentNames = dangerAreas.map(function(a) { return a.areaName; }).join(',');
+      var prevNames = previousAlertAreas.join(',');
+      if (currentNames === prevNames) return;
+      previousAlertAreas = dangerAreas.map(function(a) { return a.areaName; });
+
+      document.getElementById('alert-summary').textContent =
+        dangerAreas.length + ' area(s) predicted to flood. Earliest: ' + dangerAreas[0].areaName + ' in ' + dangerAreas[0].timeToFlood + ' minutes.';
+
+      var itemsHTML = '';
+      for (var i = 0; i < dangerAreas.length; i++) {
+        var a = dangerAreas[i];
+        var icon = a.timeToFlood <= 30 ? '🔴' : a.timeToFlood <= 60 ? '🟡' : '🟢';
+        var urgency = a.timeToFlood <= 30 ? 'CRITICAL' : a.timeToFlood <= 60 ? 'WARNING' : 'WATCH';
+        itemsHTML += '<div class="alert-item">' + icon + ' <strong>' + a.areaName + '</strong> — ' + a.timeToFlood + ' min — ' + urgency + ' — ' + Math.round(a.floodChance * 100) + '% probability</div>';
+      }
+      document.getElementById('alert-items').innerHTML = itemsHTML;
+      document.getElementById('alert-time').textContent = new Date().toLocaleTimeString();
+
+      banner.classList.remove('visible');
+      void banner.offsetWidth;
+      banner.classList.add('visible');
+    }
+
+    // Run on page load
+    updatePrediction();
+  </script>
+</body>
+</html>

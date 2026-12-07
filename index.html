@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flood Early-Warning System | ABHIMANYU DUO</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header>
+    <h1>ABHIMANYU DUO</h1>
+    <p>Flood Early-Warning System for Gurugram MCG</p>
+  </header>
+
+  <main>
+    <!-- Action Title -->
+    <div style="margin-bottom: 2rem;">
+      <h1>Warning, order and time-to-impact for every low spot, with a camera to catch what the history misses</h1>
+      <p style="font-size: 1.1rem; color: var(--text-secondary); margin-bottom: 2rem;">
+        A predictive model learns from synthetic past storms to forecast which areas flood first and how much time remains to move pumps. Live cameras watch for water at marked depth levels, triggering an alert chain that starts the pump controller—everything from observation to action happens in seconds, not hours.
+      </p>
+    </div>
+
+    <!-- The two main exhibits and links -->
+    <div class="grid two">
+      <!-- Exhibit 1: Prediction Timeline -->
+      <div class="exhibit">
+        <div class="exhibit-label">Exhibit 1</div>
+        <div class="exhibit-title">September 1, 2025 type storm: a cascade of seven floods in 110 minutes</div>
+
+        <div style="background: rgba(31,78,121,0.05); padding: 1.5rem; border-radius: 2px; margin-bottom: 1.5rem;">
+          <p style="margin: 0 0 1rem; color: var(--text-secondary); font-size: 0.95rem;">
+            <strong>Scenario:</strong> 33 mm/h for 4 hours, poorly maintained drains (90 days since cleaning), wet ground (20 mm in past 24h)
+          </p>
+
+          <div id="exhibit1-cascade" style="font-size: 0.9rem;">
+            <p style="color: var(--text-secondary); text-align: center;">Loading cascade...</p>
+          </div>
+
+          <p style="margin: 1rem 0 0; font-size: 0.85rem; color: var(--text-secondary);">
+            <strong>Gap insight:</strong> The system shows the minutes between floods. This is the window to move a pump from one site to the next. With clean drains, this gap grows 1.6–2× longer, buying critical time.
+          </p>
+        </div>
+
+        <div style="display: flex; gap: 1rem;">
+          <a href="predict.html" style="flex: 1; background: var(--accent); color: white; padding: 0.75rem; text-align: center; border-radius: 2px; text-decoration: none; font-weight: 500;">Explore Predictions →</a>
+          <a href="about.html" style="flex: 1; background: white; color: var(--accent); border: 1px solid var(--accent); padding: 0.75rem; text-align: center; border-radius: 2px; text-decoration: none; font-weight: 500;">Model Details</a>
+        </div>
+
+        <div class="exhibit-source">
+          <strong>Source:</strong> Random forest model trained on 6,000 synthetic scenarios. Seed=42 for reproducibility. <span class="tag synthetic">SYNTHETIC DATA</span><br>
+          <strong>Note:</strong> The seven areas follow SRTM satellite elevation (lowest first). The depth thresholds are <span class="tag assumed">ASSUMED</span> because satellite data cannot measure underpass depth.
+        </div>
+      </div>
+
+      <!-- Exhibit 2: Alert Chain -->
+      <div class="exhibit">
+        <div class="exhibit-label">Exhibit 2</div>
+        <div class="exhibit-title">From camera trigger to pump running: a four-step alert chain</div>
+
+        <div style="background: rgba(31,78,121,0.05); padding: 1.5rem; border-radius: 2px; margin-bottom: 1.5rem;">
+          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; font-size: 0.9rem;">
+            <div>
+              <p style="font-weight: 600; color: var(--ink); margin: 0 0 0.5rem;">1. Camera sees water</p>
+              <p style="margin: 0; color: var(--text-secondary); font-size: 0.85rem;">Red band on pole disappears under rising water.</p>
+            </div>
+            <div>
+              <p style="font-weight: 600; color: var(--ink); margin: 0 0 0.5rem;">2. Cross-check with radar</p>
+              <p style="margin: 0; color: var(--text-secondary); font-size: 0.85rem;">Drain-level sensor confirms (high confidence) or pauses for manual check.</p>
+            </div>
+            <div>
+              <p style="font-weight: 600; color: var(--ink); margin: 0 0 0.5rem;">3. Officer confirms</p>
+              <p style="margin: 0; color: var(--text-secondary); font-size: 0.85rem;">MCG duty officer sees alert, checks the frame, confirms or dismisses.</p>
+            </div>
+            <div>
+              <p style="font-weight: 600; color: var(--ink); margin: 0 0 0.5rem;">4. Pump starts</p>
+              <p style="margin: 0; color: var(--text-secondary); font-size: 0.85rem;">Internet relay on the pump controller switches, relay closes, pump runs.</p>
+            </div>
+          </div>
+        </div>
+
+        <div style="background: rgba(185,56,44,0.05); padding: 1rem; border-radius: 2px; margin-bottom: 1.5rem; border-left: 3px solid #B3382C;">
+          <p style="margin: 0; font-size: 0.9rem;"><strong>Limits:</strong> Mud, glare, rain on lens and splashing vehicles can fool a camera. That is why a second sensor (drain-level radar) must confirm before dispatch. If both disagree, the officer must check on site.</p>
+        </div>
+
+        <div style="display: flex; gap: 1rem;">
+          <a href="live.html" style="flex: 1; background: var(--accent); color: white; padding: 0.75rem; text-align: center; border-radius: 2px; text-decoration: none; font-weight: 500;">Try Camera + Alert Chain →</a>
+          <a href="greenery.html" style="flex: 1; background: #3F7D5B; color: white; padding: 0.75rem; text-align: center; border-radius: 2px; text-decoration: none; font-weight: 500;">AI Green Space Detection →</a>
+        </div>
+
+        <div class="exhibit-source">
+          <strong>Source:</strong> Design proposal. Camera detection, alert chain flow and pump controller are <span class="tag illustrative">ILLUSTRATIVE</span> (design target for a pilot). The officer role is real (MCG's existing dispatch process).
+        </div>
+      </div>
+    </div>
+
+    <!-- The plan -->
+    <div class="exhibit">
+      <div class="exhibit-label">Exhibit 3</div>
+      <div class="exhibit-title">What this system needs from MCG to become real</div>
+
+      <table style="margin: 1.5rem 0;">
+        <thead>
+          <tr>
+            <th>Category</th>
+            <th>What we have (from SRTM satellite)</th>
+            <th>What we need from MCG</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Areas to protect</strong></td>
+            <td>Seven areas ordered by elevation (synthetic depth thresholds)</td>
+            <td>Confirm order. Measure or estimate standing-water depth needed to disrupt each area (surveying or expert judgment).</td>
+          </tr>
+          <tr>
+            <td><strong>Past storms</strong></td>
+            <td>One real storm (133 mm in 4h, Sep 1 2025); synthetic variations created for training</td>
+            <td>MCG incident log: dates, areas, rainfall amount, duration, pumps sent, times and depth records if available. Even 5–10 past storms would let the model learn real patterns.</td>
+          </tr>
+          <tr>
+            <td><strong>Drain maintenance</strong></td>
+            <td>Assumed desilting rates (every 30–180 days)</td>
+            <td>Actual desilting schedule: dates and areas of each cleaning. This lets the model account for silt buildup properly.</td>
+          </tr>
+          <tr>
+            <td><strong>Drain capacity</strong></td>
+            <td>Assumed 22 mm/h design rain</td>
+            <td>Surveyed or design-spec capacity (m³/s or mm/h equivalent) for each drain leg. Actual backwater levels when downstream drains are choked (Khandsa pinch, etc.).</td>
+          </tr>
+          <tr>
+            <td><strong>Sensors (pilot)</strong></td>
+            <td>Sensor site proposals (7 of 18 drain-level nodes shown; 8 rain gauges; 16 underpass depth boards)</td>
+            <td>Approval and siting plan. Installation, Wi-Fi or SIM routing, and training for personnel to maintain.</td>
+          </tr>
+          <tr>
+            <td><strong>Pump controllers</strong></td>
+            <td>Specification for internet relay, manual override design</td>
+            <td>Procurement, installation by qualified electrician, integration with MCG's pump units and dispatch training.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="exhibit-source">
+        <strong>Summary:</strong> This prototype runs on assumptions and synthetic data to show the design. To move to a real pilot, MCG would provide historical data, confirm the target areas, and decide on sensor and pump-controller placement.
+      </div>
+    </div>
+
+    <!-- Call to action -->
+    <div style="margin: 3rem 0; padding: 2rem; background: rgba(31,78,121,0.05); border-radius: 2px; text-align: center;">
+      <h2 style="margin-top: 0;">Ready to explore?</h2>
+      <p style="margin-bottom: 1.5rem;">
+        <strong>Build a scenario:</strong> Adjust rainfall, drain condition, and other factors to see how the cascade changes.
+      </p>
+      <a href="predict.html" style="background: var(--accent); color: white; padding: 1rem 2rem; border-radius: 2px; text-decoration: none; font-weight: 600; font-size: 1rem; display: inline-block;">Go to Predictions</a>
+    </div>
+
+  </main>
+
+  <footer>
+    ABHIMANYU DUO | SustainX 2026 | Prototype. Synthetic data. Not connected to live systems.
+  </footer>
+
+  <script>
+    // Self-contained cascade computation — no external JS needed
+    var AREAS = [
+      { name: 'Sector 9A',         elev: 213, h: 5 },
+      { name: 'Bajghera Underpass', elev: 216, h: 10 },
+      { name: 'Surat Nagar',       elev: 217, h: 16 },
+      { name: 'Rajendra Park',     elev: 219, h: 24 },
+      { name: 'Khandsa Road',      elev: 223, h: 34 },
+      { name: 'Sheetla Mata Road', elev: 227, h: 44 },
+      { name: 'Subhash Chowk',     elev: 229, h: 55 }
+    ];
+
+    function computeCascadeInline(I, D, A24, S, P, B) {
+      var designRain = 22;
+      var silt = Math.min(0.55, 0.012 * S);
+      var cap = designRain * (1 - silt) * (1 - 0.5 * B);
+      var runoff = Math.min(0.97, 0.30 + 0.60 * P + 0.003 * Math.min(A24, 100));
+      var net = Math.max(0, I * runoff - cap);
+      var rise = net * 15 / 600;
+
+      var floodingAreas = [];
+      var maxTime = 0;
+
+      for (var i = 0; i < AREAS.length; i++) {
+        var area = AREAS[i];
+        if (rise > 0) {
+          var t = Math.round(5 + area.h / rise);
+          if (t <= D * 60) {
+            var chance = Math.min(0.99, 0.6 + (net / (I * runoff)) * 0.4);
+            floodingAreas.push({ areaName: area.name, areaElev: area.elev, timeToFlood: t, floodChance: chance });
+            if (t > maxTime) maxTime = t;
+          }
+        }
+      }
+
+      return { floodingAreas: floodingAreas, maxTime: maxTime };
+    }
+
+    // Sept 1, 2025 scenario: 33 mm/h, 4h, 20mm prior, 90 days silt, 80% paved, 0.5 backwater
+    var cascade = computeCascadeInline(33, 4, 20, 90, 0.80, 0.5);
+
+    var cascadeHTML = '';
+    for (var i = 0; i < cascade.floodingAreas.length; i++) {
+      var area = cascade.floodingAreas[i];
+      var gap = i > 0 ? area.timeToFlood - cascade.floodingAreas[i - 1].timeToFlood : 0;
+      var confLabel = area.floodChance > 0.7 ? 'High' : area.floodChance > 0.4 ? 'Medium' : 'Low';
+      var confColor = area.floodChance > 0.7 ? '#B3382C' : area.floodChance > 0.4 ? '#C98A1B' : '#3F7D5B';
+      var barPct = cascade.maxTime > 0 ? (area.timeToFlood / cascade.maxTime) * 100 : 0;
+
+      cascadeHTML += '<div class="cascade-item">' +
+        '<div class="cascade-time">' + area.timeToFlood + ' min</div>' +
+        '<div class="cascade-bar"><div class="cascade-bar-fill" style="width:' + barPct + '%"></div></div>' +
+        '<div>' +
+          '<div class="cascade-label"><strong>' + area.areaName + '</strong> (elev. ' + area.areaElev + ' m)</div>' +
+          '<div class="cascade-label" style="font-size:0.8rem;margin-top:0.25rem;color:' + confColor + ';">' + confLabel + ' confidence</div>' +
+          (i > 0 ? '<div class="cascade-gap">+' + gap + ' min from ' + cascade.floodingAreas[i - 1].areaName + '</div>' : '') +
+        '</div></div>';
+    }
+
+    document.getElementById('exhibit1-cascade').innerHTML = cascadeHTML;
+  </script>
+</body>
+</html>

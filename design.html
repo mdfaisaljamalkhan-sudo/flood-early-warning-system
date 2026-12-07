@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pitch Deck Gallery | ABHIMANYU DUO</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .gallery-section { margin: 3rem 0; }
+    .gallery-section h2 { margin-bottom: 1.5rem; padding-bottom: 0.5rem; border-bottom: 2px solid #1B8FA6; }
+    .gallery-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+    .gallery-item { position: relative; overflow: hidden; border-radius: 8px; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); transition: transform 0.3s; }
+    .gallery-item:hover { transform: translateY(-4px); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15); }
+    .gallery-item img { width: 100%; height: 200px; object-fit: cover; display: block; }
+    .gallery-item-label { position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(to top, rgba(0,0,0,0.8), transparent); color: white; padding: 1rem; font-size: 0.85rem; }
+    .lightbox { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.95); z-index: 2000; align-items: center; justify-content: center; padding: 1rem; }
+    .lightbox.open { display: flex; }
+    .lightbox img { max-width: 90vw; max-height: 90vh; }
+    .lightbox-close { position: absolute; top: 1rem; right: 1rem; background: none; border: none; color: white; font-size: 2rem; cursor: pointer; }
+    .more-slides { margin-top: 2rem; }
+    .more-slides summary { cursor: pointer; font-weight: 600; padding: 1rem; background: #EAF3F6; border-radius: 6px; user-select: none; }
+    .more-slides summary:hover { background: #D4E8F4; }
+    .more-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; margin-top: 1rem; }
+    .more-gallery img { width: 100%; height: 150px; object-fit: cover; border-radius: 4px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header style="background: linear-gradient(135deg, #0B2239 0%, #1B8FA6 100%); color: white;">
+    <div class="container">
+      <h1 style="color: white; margin: 0;">Pitch Deck Gallery</h1>
+      <p style="margin: 0.5rem 0 0; opacity: 0.9;">SustainX 2026 presentation materials | Click any image to enlarge</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 1. Drainage Topology -->
+    <div class="gallery-section">
+      <h2>1. Drainage Topology: Where Water Runs</h2>
+      <div class="gallery-grid">
+        <div class="gallery-item" onclick="openLightbox(this)">
+          <img src="images/02-map-khandsa.png" alt="Khandsa Chowk area map" loading="lazy">
+          <div class="gallery-item-label">Where rain runs and backs up</div>
+        </div>
+        <div class="gallery-item" onclick="openLightbox(this)">
+          <img src="images/12-terrain.png" alt="Terrain elevation map" loading="lazy">
+          <div class="gallery-item-label">Terrain: water runs S-E to N-W</div>
+        </div>
+        <div class="gallery-item" onclick="openLightbox(this)">
+          <img src="images/13-ranking.png" alt="Hotspot ranking" loading="lazy">
+          <div class="gallery-item-label">Hotspots ranked by impact</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. AI System Design -->
+    <div class="gallery-section">
+      <h2>2. AI Risk Engine: Data → Decisions</h2>
+      <div class="gallery-grid">
+        <div class="gallery-item" onclick="openLightbox(this)">
+          <img src="images/03-risk-confidence.png" alt="Risk vs confidence matrix" loading="lazy">
+          <div class="gallery-item-label">Decision rules: risk + confidence</div>
+        </div>
+        <div class="gallery-item" onclick="openLightbox(this)">
+          <img src="images/14-matrix.png" alt="2x2 priority matrix" loading="lazy">
+          <div class="gallery-item-label">2×2 Prioritization matrix</div>
+        </div>
+        <div class="gallery-item" onclick="openLightbox(this)">
+          <img src="images/16-data-feeds.png" alt="Data feed architecture" loading="lazy">
+          <div class="gallery-item-label">Data sources & updates</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. MCG Operations -->
+    <div class="gallery-section">
+      <h2>3. MCG Operations: Dispatch & Fairness</h2>
+      <div class="gallery-grid">
+        <div class="gallery-item" onclick="openLightbox(this)">
+          <img src="images/08-fair-rule.png" alt="Fair dispatch rule" loading="lazy">
+          <div class="gallery-item-label">Fair rule: same process for all</div>
+        </div>
+        <div class="gallery-item" onclick="openLightbox(this)">
+          <img src="images/19-mcg-baseline.png" alt="MCG baseline operations" loading="lazy">
+          <div class="gallery-item-label">MCG current operations</div>
+        </div>
+        <div class="gallery-item" onclick="openLightbox(this)">
+          <img src="images/20-sop-timeline.png" alt="SOP timeline" loading="lazy">
+          <div class="gallery-item-label">Response SOP & timeline</div>
+        </div>
+        <div class="gallery-item" onclick="openLightbox(this)">
+          <img src="images/21-dispatch-sheet.png" alt="Dispatch sheet template" loading="lazy">
+          <div class="gallery-item-label">Dispatch sheet template</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Sensors & Cost -->
+    <div class="gallery-section">
+      <h2>4. Sensor Network & Financial Model</h2>
+      <div class="gallery-grid">
+        <div class="gallery-item" onclick="openLightbox(this)">
+          <img src="images/04-sensor-map.png" alt="Proposed sensor locations" loading="lazy">
+          <div class="gallery-item-label">Proposed sensor sites</div>
+        </div>
+        <div class="gallery-item" onclick="openLightbox(this)">
+          <img src="images/05-cost-table.png" alt="Cost breakdown" loading="lazy">
+          <div class="gallery-item-label">Cost breakdown by component</div>
+        </div>
+        <div class="gallery-item" onclick="openLightbox(this)">
+          <img src="images/09-pilot-cost.png" alt="Pilot cost summary" loading="lazy">
+          <div class="gallery-item-label">Pilot cost: Rs 5.5 Cr</div>
+        </div>
+        <div class="gallery-item" onclick="openLightbox(this)">
+          <img src="images/17-maintenance.png" alt="Maintenance & O&M" loading="lazy">
+          <div class="gallery-item-label">Annual O&M schedule</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. Citizen Alerts -->
+    <div class="gallery-section">
+      <h2>5. Citizen Alerts: SMS, IVR, Web</h2>
+      <div class="gallery-grid">
+        <div class="gallery-item" onclick="openLightbox(this)">
+          <img src="images/06-resident-view.png" alt="Resident alert view" loading="lazy">
+          <div class="gallery-item-label">What residents see</div>
+        </div>
+        <div class="gallery-item" onclick="openLightbox(this)">
+          <img src="images/07-alert-ladder.png" alt="Alert escalation ladder" loading="lazy">
+          <div class="gallery-item-label">Alert levels & channels</div>
+        </div>
+        <div class="gallery-item" onclick="openLightbox(this)">
+          <img src="images/18-channels.png" alt="Alert channels" loading="lazy">
+          <div class="gallery-item-label">Multi-channel delivery</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- More slides -->
+    <details class="more-slides">
+      <summary>🎨 More slides from the pitch deck</summary>
+      <div class="more-gallery">
+        <img src="images/01-title.png" alt="Title slide" onclick="openLightbox(this)" loading="lazy">
+        <img src="images/11-impact.png" alt="Impact analysis" onclick="openLightbox(this)" loading="lazy">
+        <img src="images/15-plan.png" alt="Implementation plan" onclick="openLightbox(this)" loading="lazy">
+        <img src="images/22-interventions.png" alt="Physical interventions" onclick="openLightbox(this)" loading="lazy">
+        <img src="images/25-cost-method.png" alt="Cost methodology" onclick="openLightbox(this)" loading="lazy">
+      </div>
+    </details>
+  </main>
+
+  <!-- Lightbox -->
+  <div class="lightbox" id="lightbox">
+    <button class="lightbox-close" onclick="closeLightbox()">×</button>
+    <img id="lightbox-img" src="" alt="">
+  </div>
+
+  <footer>
+    <div style="margin-bottom:0.5rem;"><a href="index.html" style="color:var(--accent); text-decoration:none; font-weight:600;">← Back to Home</a></div>
+    ABHIMANYU DUO | SustainX 2026 | Prototype. Click to enlarge any image.
+  </footer>
+
+  <script>
+    function openLightbox(element) {
+      const img = element.querySelector('img');
+      document.getElementById('lightbox-img').src = img.src;
+      document.getElementById('lightbox-img').alt = img.alt;
+      document.getElementById('lightbox').classList.add('open');
+    }
+
+    function closeLightbox() {
+      document.getElementById('lightbox').classList.remove('open');
+    }
+
+    // Close on ESC key
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeLightbox();
+      }
+    });
+
+    // Close on background click
+    document.getElementById('lightbox').addEventListener('click', (e) => {
+      if (e.target.id === 'lightbox') {
+        closeLightbox();
+      }
+    });
+  </script>
+</body>
+</html>

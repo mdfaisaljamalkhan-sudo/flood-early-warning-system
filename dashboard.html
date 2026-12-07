@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Duty Officer Dashboard | ABHIMANYU DUO</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    body { background: #f5f5f5; }
+    .phone-wrapper { max-width: 480px; margin: 0 auto; background: white; min-height: 100vh; box-shadow: 0 0 20px rgba(0,0,0,0.1); }
+    .forecast-banner { background: linear-gradient(135deg, #1B8FA6 0%, #0B2239 100%); color: white; padding: 1rem; margin-bottom: 1rem; }
+    .forecast-title { font-weight: 600; margin-bottom: 0.5rem; }
+    .forecast-time { font-size: 0.85rem; opacity: 0.8; }
+    .alert-summary-mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin-bottom: 1rem; }
+    .alert-mini { text-align: center; padding: 0.75rem; background: #f0f0f0; border-radius: 6px; }
+    .alert-mini-number { font-size: 1.5rem; font-weight: bold; color: #0B2239; }
+    .alert-mini-label { font-size: 0.75rem; color: #666; }
+    .alert-mini.red .alert-mini-number { color: #D9534F; }
+    .alert-mini.amber .alert-mini-number { color: #F2A33A; }
+    .hotspot-cards { margin-bottom: 1rem; }
+    .header-bar { background: white; padding: 1rem; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center; }
+    .header-bar h1 { margin: 0; font-size: 1.1rem; color: #0B2239; }
+    .btn-mini { padding: 0.5rem 0.75rem; font-size: 0.8rem; }
+    .drawer { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; }
+    .drawer.open { display: flex; align-items: flex-end; }
+    .drawer-content { width: 100%; background: white; border-radius: 12px 12px 0 0; max-height: 80vh; overflow-y: auto; }
+    .drawer-content img { max-width: 100%; height: auto; margin: 1rem 0; }
+    .override-form { margin: 1rem 0; }
+    .override-form input, .override-form select, .override-form textarea { display: block; width: 100%; margin: 0.5rem 0; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px; font-size: 0.9rem; }
+    .override-log { background: #f9f9f9; border: 1px solid #ddd; border-radius: 4px; padding: 1rem; margin: 1rem 0; max-height: 200px; overflow-y: auto; }
+    .override-entry { font-size: 0.85rem; padding: 0.5rem 0; border-bottom: 1px solid #eee; }
+    .override-entry:last-child { border-bottom: none; }
+    .fair-rule-box { background: #E8F5E9; border-left: 4px solid #3FA77A; padding: 1rem; margin: 1rem 0; border-radius: 4px; font-size: 0.9rem; }
+    .fair-rule-box ul { margin: 0.5rem 0; padding-left: 1.5rem; }
+    .fair-rule-box li { margin: 0.25rem 0; }
+    .fallback-box { background: #FFF3E0; border-left: 4px solid #F2A33A; padding: 1rem; margin: 1rem 0; border-radius: 4px; font-size: 0.9rem; }
+    .mini-map { height: 150px; border-radius: 6px; margin: 1rem 0; }
+    .crew-row { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem; align-items: center; margin: 0.5rem 0; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="phone-wrapper">
+    <div class="header-bar">
+      <h1>MCG Dashboard</h1>
+      <button onclick="showHowActions()" class="btn-mini secondary">ℹ️ How actions work</button>
+    </div>
+
+    <div style="padding: 1rem;">
+      <div class="forecast-banner">
+        <div class="forecast-title">📡 IMD Forecast</div>
+        <div>Heavy rain expected in next 12 hours</div>
+        <div class="forecast-time">Next update in 45 minutes</div>
+        <small style="margin-top: 0.5rem; display: block;"><span class="badge illustrative">Illustrative</span></small>
+      </div>
+
+      <h3 style="margin: 1rem 0 0.5rem; color: #0B2239; font-size: 0.95rem;">Alert Summary</h3>
+      <div class="alert-summary-mini">
+        <div class="alert-mini red">
+          <div class="alert-mini-number" id="count-red">3</div>
+          <div class="alert-mini-label">Red 70%+</div>
+        </div>
+        <div class="alert-mini amber">
+          <div class="alert-mini-number" id="count-amber">5</div>
+          <div class="alert-mini-label">Amber 40–69%</div>
+        </div>
+        <div class="alert-mini">
+          <div class="alert-mini-number" id="count-yellow">8</div>
+          <div class="alert-mini-label">Yellow 20–39%</div>
+        </div>
+      </div>
+
+      <h3 style="margin: 1rem 0 0.5rem; color: #0B2239; font-size: 0.95rem;">Top Hotspots</h3>
+      <div class="hotspot-cards" id="hotspot-cards"></div>
+
+      <div class="override-log" id="override-log-display"></div>
+
+      <div class="fair-rule-box">
+        <strong>Same rule for every sector</strong><br>
+        <ul>
+          <li>One public formula: Rank by (flood chance × impact)</li>
+          <li>RWA requests logged as tickets; cannot change pump order</li>
+          <li>Any order change requires written reason + 2nd officer</li>
+          <li>Red areas on public map, same alert time for all</li>
+          <li>Monthly accuracy report published</li>
+        </ul>
+        <small><span class="badge illustrative">Design proposal</span></small>
+        <p style="margin: 0.5rem 0 0; font-size: 0.8rem; color: #333;">This does not remove pressure. It makes any exception visible, recorded and costly to ask for.</p>
+      </div>
+
+      <div class="fallback-box">
+        <strong>System or sensor failure?</strong><br>
+        MCG falls back to its standing hotspot roster and manual assessment.
+      </div>
+
+      <footer style="margin-top: 2rem; text-align: center; font-size: 0.8rem; color: #999; padding-bottom: 1rem;">
+        <div style="margin-bottom:0.5rem;"><a href="index.html" style="color:#1F4E79; text-decoration:none; font-weight:600;">← Back to Home</a></div>
+        ABHIMANYU DUO | SustainX 2026 | Prototype
+      </footer>
+    </div>
+  </div>
+
+  <!-- How actions work drawer -->
+  <div class="drawer" id="how-actions-drawer">
+    <div class="drawer-content">
+      <div style="padding: 1rem; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center;">
+        <h2 style="margin: 0;">How actions are chosen</h2>
+        <button onclick="closeDrawer('how-actions-drawer')" style="background: none; border: none; font-size: 1.5rem; cursor: pointer;">×</button>
+      </div>
+
+      <div style="padding: 1rem;">
+        <img src="images/03-risk-confidence.png" alt="Risk vs Confidence matrix" style="width: 100%; border-radius: 6px;">
+
+        <table style="margin: 1rem 0; font-size: 0.85rem;">
+          <thead>
+            <tr style="background: #f0f0f0;">
+              <th style="padding: 0.5rem;">Flood chance</th>
+              <th style="padding: 0.5rem;">High confidence</th>
+              <th style="padding: 0.5rem;">Medium</th>
+              <th style="padding: 0.5rem;">Low</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="padding: 0.5rem; border-bottom: 1px solid #ddd;"><strong>Red 70%+</strong></td>
+              <td style="padding: 0.5rem; border-bottom: 1px solid #ddd;">Deploy pump and crew; public alert</td>
+              <td style="padding: 0.5rem; border-bottom: 1px solid #ddd;">Deploy crew; pre-position pump</td>
+              <td style="padding: 0.5rem; border-bottom: 1px solid #ddd;">Crew standby; check on site</td>
+            </tr>
+            <tr>
+              <td style="padding: 0.5rem; border-bottom: 1px solid #ddd;"><strong>Amber 40–69%</strong></td>
+              <td style="padding: 0.5rem; border-bottom: 1px solid #ddd;">Pre-position pump; inspect inlets</td>
+              <td style="padding: 0.5rem; border-bottom: 1px solid #ddd;">Inspect inlets; crew standby</td>
+              <td style="padding: 0.5rem; border-bottom: 1px solid #ddd;">Check drain on site</td>
+            </tr>
+            <tr>
+              <td style="padding: 0.5rem;"><strong>Yellow 20–39%</strong></td>
+              <td style="padding: 0.5rem;">Watch sensors</td>
+              <td style="padding: 0.5rem;">Watch sensors</td>
+              <td style="padding: 0.5rem;">No action</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="illustration">
+          <strong>Confidence sources:</strong>
+          <ul style="margin: 0.5rem 0 0; padding-left: 1.5rem; font-size: 0.85rem;">
+            <li>Fresh sensor data (< 30 min old)</li>
+            <li>IMD forecast agreement (< 20% change in next 12h)</li>
+            <li>Past record at this hotspot (> 2 events in last 3 years)</li>
+          </ul>
+          <small style="display: block; margin-top: 0.5rem;"><span class="badge illustrative">Illustrative design</span> — tuned in pilot</small>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hotspot detail drawer -->
+  <div class="drawer" id="hotspot-drawer">
+    <div class="drawer-content">
+      <div style="padding: 1rem; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center;">
+        <h2 style="margin: 0;" id="hotspot-detail-name"></h2>
+        <button onclick="closeDrawer('hotspot-drawer')" style="background: none; border: none; font-size: 1.5rem; cursor: pointer;">×</button>
+      </div>
+
+      <div style="padding: 1rem;">
+        <div class="mini-map" id="hotspot-mini-map"></div>
+
+        <div style="font-size: 0.85rem;">
+          <strong>Recommended action:</strong>
+          <div id="hotspot-action" style="margin: 0.5rem 0; padding: 0.5rem; background: #f0f0f0; border-radius: 4px;"></div>
+
+          <strong>Nearest pump:</strong>
+          <div style="margin: 0.5rem 0; font-size: 0.8rem; color: #666;">
+            Pump Unit 3 — <span class="badge illustrative">Illustrative</span>
+          </div>
+
+          <strong>Duty JE assigned:</strong>
+          <div style="margin: 0.5rem 0; font-size: 0.8rem; color: #666;">
+            [Name from active roster]
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin: 1rem 0;">
+          <button onclick="dispatchCrew()" class="btn">Dispatch</button>
+          <button onclick="showOverride()" class="btn secondary">Override</button>
+        </div>
+        <button onclick="escalate()" class="btn secondary" style="width: 100%; margin-bottom: 1rem;">Escalate to Commissioner</button>
+
+        <div id="override-form-box" style="display: none;">
+          <div class="override-form">
+            <label>Your name:</label>
+            <input type="text" id="override-name" placeholder="Officer name">
+            <label>Reason for override:</label>
+            <textarea id="override-reason" placeholder="Why are you changing the recommended action?" rows="3"></textarea>
+            <button onclick="submitOverride()" class="btn">Submit Override</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>
